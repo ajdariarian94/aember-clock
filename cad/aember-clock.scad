@@ -6,22 +6,28 @@
 //        | "assembly"               everything, for a quick look in OpenSCAD
 //
 // Axes: X = width, Y = depth (the screen faces -Y, at y = 0), Z = height.
-// Two shells: the front (bezel + screen pocket) and the back (Pi Zero 2 W,
-// speaker under a grille on top, vents, the power cable out of the bottom),
-// joined by four M3x16 self-tapping screws from the back.
 //
-// Check before printing: the display's hole pattern (here the Pi HAT
-// pattern of the common 3.5" 480x320 SPI displays) and its panel offset.
+// The screen: Waveshare 5inch HDMI LCD (H), 800x480, capacitive touch, a
+// glass front of 121 x 89.5 mm (visible 108 x 64.8). It has no mounting
+// holes to rely on, so it is clamped: it lies in the front shell behind the
+// bezel, and the back shell's lip presses on its rim (1 mm foam tape between).
+// The lip is open at the sides for the screen's HDMI and USB connectors.
+// Two shells: the front (bezel) and the back (Pi Zero 2 W on the back wall,
+// speaker under a grille on top, vents, power cable out of the floor),
+// joined by four M3x10 self-tapping screws: two from below, two from above,
+// into blocks on the lip.
+//
+// Check before printing (README "Hardware"): the screen's outline,
+// thickness, where its visible area sits on the glass, and its connectors.
 
 part = "assembly";
 $fn = 48;
 
 // ---- the parts inside --------------------------------------------------------
-disp_pcb = [85.4, 56.2, 1.6];      // 3.5" 480x320 SPI display (Pi HAT size)
-disp_panel = [77.0, 52.0, 4.2];    // glass + backlight, in front of the PCB
-disp_panel_off = [5.8, 2.1];       // panel corner from the PCB's lower left
-disp_view = [73.4, 49.0];          // visible area
-disp_holes = [[3.5, 3.5], [61.5, 3.5], [3.5, 52.7], [61.5, 52.7]];
+panel = [121.0, 89.5, 2.0];        // the screen's glass front (w, h, thickness)
+disp_view = [108.0, 64.8];         // visible area, centred on the glass
+disp_body = [116.0, 84.0, 9.0];    // LCD + PCB behind the glass (w, h, depth)
+disp_clear = 0.4;                  // around the glass in its pocket
 
 pi_pcb = [65, 30, 1.2];            // Raspberry Pi Zero 2 W
 pi_holes = [[3.5, 3.5], [61.5, 3.5], [3.5, 26.5], [61.5, 26.5]];
@@ -32,25 +38,26 @@ amp = [17.8, 19.4, 3];             // MAX98357A I2S amplifier board
 rtc = [14, 10, 4];                 // DS3231 mini
 
 // ---- the case ------------------------------------------------------------------
-W = 106; H = 78; D = 50;           // outside
-Df = 15;                           // depth of the front shell
+W = 128.0; H = 97.0; D = 55.0;     // outside
 t = 2.4;                           // wall
-r = 7;                             // corner radius (seen from the front)
-lip = 3; lip_t = 1.4; gap = 0.25;  // the back shell's lip into the front
-boss_d = 7.5; boss_inset = 7.5;
+r = 6;                             // corner radius (seen from the front)
+foam = 1.0;                        // foam tape between the screen and the lip
+module_d = 11.0;                   // glass + body, front to back
+lip = 6; lip_t = 3.2; gap = 0.25;  // the back shell's lip into the front
+Df = t + module_d + foam + lip;    // depth of the front shell
+side_open = 50;                    // lip opening at the sides (connectors)
 screw_pilot = 2.6; screw_clear = 3.4; screw_head = 6.2;
+block = [9, lip, 6];               // screw blocks on the lip (x, y, z)
+screw_x = [W / 2 - 38, W / 2 + 38];
 
-disp_x = (W - disp_pcb[0]) / 2;    // PCB position (x, z)
-disp_z = (H - disp_pcb[1]) / 2;
-view_x = disp_x + disp_panel_off[0] + (disp_panel[0] - disp_view[0]) / 2;
-view_z = disp_z + disp_panel_off[1] + (disp_panel[1] - disp_view[1]) / 2;
+panel_x = (W - panel[0]) / 2;      // the glass's position (x, z)
+panel_z = (H - panel[1]) / 2;
+view_x = (W - disp_view[0]) / 2;
+view_z = (H - disp_view[1]) / 2;
 
 pi_x = (W - pi_pcb[0]) / 2;
-pi_z = t + 6;                      // above the floor, ports pointing down
+pi_z = t + 12;                     // above the floor, ports pointing down
 standoff = 5;
-
-boss_pos = [[boss_inset, boss_inset], [W - boss_inset, boss_inset],
-            [boss_inset, H - boss_inset], [W - boss_inset, H - boss_inset]];
 
 // A rounded rectangle (seen from the front) of w x h, d deep along +Y.
 module rbox(w, h, d, rr) {
@@ -71,25 +78,25 @@ module case_front() {
         rbox(W, H, Df, r);
         translate([0, t, 0]) inner(Df);
       }
-      // Screw bosses, display posts.
-      for (p = boss_pos) translate([p[0], t, p[1]]) rotate([-90, 0, 0])
-        cylinder(d = boss_d, h = Df - t - lip - gap);
-      for (h = disp_holes)
-        translate([disp_x + h[0], t, disp_z + h[1]]) rotate([-90, 0, 0])
-          cylinder(d = 5, h = disp_panel[2]);
+      // Ledges that centre the glass (left/right, top/bottom).
+      for (x = [t - 0.01, panel_x + panel[0] + disp_clear])
+        translate([x, t, H / 2 - 15])
+          cube([panel_x - disp_clear - t + 0.01, panel[2], 30]);
     }
     // The window, chamfered towards the front.
     translate([view_x, -0.01, view_z]) hull() {
       cube([disp_view[0], t + 0.02, disp_view[1]]);
       translate([-1.2, 0, -1.2]) cube([disp_view[0] + 2.4, 0.01, disp_view[1] + 2.4]);
     }
-    // The panel's pocket behind the bezel.
-    translate([disp_x + disp_panel_off[0] - 0.3, t - 0.8, disp_z + disp_panel_off[1] - 0.3])
-      cube([disp_panel[0] + 0.6, 0.81, disp_panel[1] + 0.6]);
-    for (p = boss_pos) translate([p[0], t + 1, p[1]]) rotate([-90, 0, 0])
-      cylinder(d = screw_pilot, h = Df);
-    for (h = disp_holes) translate([disp_x + h[0], t + 0.8, disp_z + h[1]])
-      rotate([-90, 0, 0]) cylinder(d = 2.2, h = Df);
+    // Screws from below and above, into the lip's blocks.
+    for (x = screw_x) for (top = [0, 1]) {
+      translate([x, Df - lip / 2, top ? H - t - 1 : -1])
+        cylinder(d = screw_clear, h = t + 2);
+      translate([x, Df - lip / 2, top ? H - 1.6 : -0.01])
+        cylinder(d = screw_head, h = 1.61);
+    }
+    // Recesses for two 8 mm rubber feet (the back shell has the other two).
+    for (x = [16, W - 16]) translate([x, 7, -0.01]) cylinder(d = 8.4, h = 1);
   }
 }
 
@@ -102,6 +109,21 @@ module grille() {  // speaker holes on top
   }
 }
 
+module lip_ring() {
+  difference() {
+    translate([0, Df - lip, 0]) inner(lip + 0.01, -gap);
+    translate([0, Df - lip - 0.01, 0]) inner(lip + 0.1, -gap - lip_t);
+    // Open at the sides for the screen's connectors.
+    for (x = [-1, W - t - gap - lip_t - 1])
+      translate([x, Df - lip - 1, H / 2 - side_open / 2])
+        cube([t + gap + lip_t + 2, lip + 2, side_open]);
+  }
+  for (x = screw_x) for (top = [0, 1])
+    translate([x - block[0] / 2, Df - lip,
+               top ? H - t - gap - lip_t - block[2] + 0.01 : t + gap + lip_t - 0.01])
+      cube(block);
+}
+
 module case_back() {
   Db = D - Df;
   difference() {
@@ -110,32 +132,25 @@ module case_back() {
         translate([0, Df, 0]) rbox(W, H, Db, r);
         translate([0, Df - 0.01, 0]) inner(Db - t);
       }
-      // The lip that slides into the front shell.
-      difference() {
-        translate([0, Df - lip, 0]) inner(lip + 0.01, -gap);
-        translate([0, Df - lip - 0.01, 0]) inner(lip + 0.1, -gap - lip_t);
-      }
-      for (p = boss_pos) translate([p[0], Df - gap, p[1]]) rotate([-90, 0, 0])
-        cylinder(d = boss_d, h = Db + gap - 0.01);
+      lip_ring();
       // Pi standoffs on the back wall.
       for (h = pi_holes) translate([pi_x + h[0], D - t - standoff, pi_z + h[1]])
         rotate([-90, 0, 0]) cylinder(d = 5, h = standoff + 0.01);
       // Speaker ring under the grille.
       translate([W / 2, Df + Db / 2, H - t - 2]) difference() {
-        cylinder(d = speaker_d + 4, h = 2);
+        cylinder(d = speaker_d + 3, h = 2);
         translate([0, 0, -1]) cylinder(d = speaker_d + 0.6, h = 4);
       }
     }
-    for (p = boss_pos) {
-      translate([p[0], Df - 1, p[1]]) rotate([-90, 0, 0]) cylinder(d = screw_clear, h = D);
-      translate([p[0], D - 3, p[1]]) rotate([-90, 0, 0]) cylinder(d = screw_head, h = 4);
-    }
+    for (x = screw_x) for (top = [0, 1])
+      translate([x, Df - lip / 2, top ? H - t - 12 : t])
+        cylinder(d = screw_pilot, h = 12);
     for (h = pi_holes) translate([pi_x + h[0], D - t - standoff - 1, pi_z + h[1]])
       rotate([-90, 0, 0]) cylinder(d = 2.2, h = standoff);
     translate([W / 2, Df + Db / 2, H - t / 2]) grille();
     // Vents in the back, low and high (warm air out at the top).
-    for (row = [0, 1]) for (i = [0:7])
-      translate([W / 2 - 28 + i * 8, D - t - 1, row == 0 ? 12 : H - 26])
+    for (row = [0, 1]) for (i = [0:9])
+      translate([W / 2 - 36 + i * 8, D - t - 1, row == 0 ? 8 : H - 24])
         hull() {
           rotate([-90, 0, 0]) cylinder(d = 3, h = t + 2);
           translate([0, 0, 12]) rotate([-90, 0, 0]) cylinder(d = 3, h = t + 2);
@@ -143,23 +158,27 @@ module case_back() {
     // Power: micro-USB plug through the floor under the Pi's PWR port.
     translate([pi_x + pi_pwr_x - 6, D - t - standoff - pi_pcb[2] - 9, -1])
       cube([12, 9, t + 2]);
-    // Recesses for four 8 mm rubber feet.
-    for (x = [14, W - 14]) for (y = [Df + 6, D - 8])
-      translate([x, y, -0.01]) cylinder(d = 8.4, h = 1);
+    // Recesses for two 8 mm rubber feet (the front shell has the other two).
+    for (x = [16, W - 16]) translate([x, D - 8, -0.01]) cylinder(d = 8.4, h = 1);
   }
 }
 
 // ---- the parts, placed -------------------------------------------------------
 module display() {
-  translate([disp_x, t + disp_panel[2] - 0.8, disp_z]) {
-    color([0.05, 0.35, 0.2]) cube([disp_pcb[0], disp_pcb[2], disp_pcb[1]]);
-    // the 2x13 header on the back
-    color([0.1, 0.1, 0.1]) translate([1, disp_pcb[2], disp_pcb[1] - 6])
-      cube([33, 8.5, 5]);
+  // glass, with the black border around the visible area
+  color([0.05, 0.05, 0.06]) translate([panel_x, t, panel_z])
+    cube([panel[0], panel[2], panel[1]]);
+  // LCD and PCB behind it, with HDMI and USB on the back
+  bx = (W - disp_body[0]) / 2; bz = (H - disp_body[1]) / 2;
+  translate([bx, t + panel[2], bz]) {
+    color([0.12, 0.12, 0.13]) cube([disp_body[0], disp_body[2] - 1.6, disp_body[1]]);
+    color([0.05, 0.3, 0.15]) translate([0, disp_body[2] - 1.6, 0])
+      cube([disp_body[0], 1.6, disp_body[1]]);
+    color([0.75, 0.75, 0.78]) {
+      translate([disp_body[0] - 16, disp_body[2], disp_body[1] / 2 - 8]) cube([15, 6, 5.5]);
+      translate([disp_body[0] - 10, disp_body[2], disp_body[1] / 2 + 4]) cube([8, 3, 3]);
+    }
   }
-  color([0.08, 0.08, 0.1])
-    translate([disp_x + disp_panel_off[0], t - 0.8, disp_z + disp_panel_off[1]])
-      cube([disp_panel[0], disp_panel[2], disp_panel[1]]);
 }
 
 module pi() {
@@ -184,14 +203,14 @@ module speaker() {
 }
 
 module amp_board() {
-  color([0.1, 0.25, 0.55]) translate([12, D - t - amp[2], H - 30]) cube([amp[0], amp[2], amp[1]]);
+  color([0.1, 0.25, 0.55]) translate([14, D - t - amp[2], H - 34]) cube([amp[0], amp[2], amp[1]]);
 }
 
 module rtc_board() {
-  color([0.1, 0.25, 0.55]) translate([W - 26, D - t - rtc[2], H - 28]) cube([rtc[0], rtc[2], rtc[1]]);
+  color([0.1, 0.25, 0.55]) translate([W - 30, D - t - rtc[2], H - 30]) cube([rtc[0], rtc[2], rtc[1]]);
 }
 
-if (part == "front") rotate([90, 0, 0]) translate([0, -0, 0]) case_front();
+if (part == "front") rotate([90, 0, 0]) case_front();
 else if (part == "back") rotate([-90, 0, 0]) translate([0, -D, 0]) case_back();
 else if (part == "case-front") case_front();
 else if (part == "case-back") case_back();

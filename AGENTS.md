@@ -6,8 +6,8 @@ Guidance for AI coding agents working in **aember-clock**.
 
 A touch-screen alarm clock (time, date, weather, alarm, settings) packed as
 an LXC container for aember, and the 3D-printed case of the device it runs
-on (Pi Zero 2 W, 3.5" 480x320 touch display, I2S amplifier + speaker,
-DS3231). Built like `../aember-monitor`: the SDK's minimal Qt (Core, Gui,
+on (Pi Zero 2 W, Waveshare 5" 800x480 HDMI touch screen with PWM-dimmed
+backlight, I2S amplifier + speaker, DS3231; `hardware/BOM.md`). Built like `../aember-monitor`: the SDK's minimal Qt (Core, Gui,
 Network; linuxfb, offscreen), the shared CLI from the aember-build-helper
 submodule. Siblings: `../aember`, `../aember-resources`.
 
@@ -58,5 +58,6 @@ tools/qemu-demo.sh, tools/qmp.py     the clock in aember on QEMU (window or --ch
   checkout's path on the Docker host, for `aember app pack`'s guestfish).
 - The case: change `cad/aember-clock.scad`, run `cad/build.py` (needs
   `openscad`), commit the regenerated STL/glTF/GLB with it (glTF Tools
-  previews only the .gltf). Check the display's hole pattern and panel
-  offset against the real part before printing.
+  previews only the .gltf). The screen is clamped, not screwed: check its
+  outline, depth, visible-area position and connectors against the real
+  part before printing. `cad/screen.png` is the clock rendered at 800x480.

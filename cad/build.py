@@ -248,15 +248,11 @@ def scad_value_pair(name: str) -> tuple[float, float]:
 
 
 def view_origin(axis: str) -> float:
-    """view_x / view_z as the .scad file computes them."""
-    W, H = scad_value("W"), scad_value("H")
-    pcb = scad_value_pair("disp_pcb")
-    panel = scad_value_pair("disp_panel")
-    off = scad_value_pair("disp_panel_off")
-    view = scad_value_pair("disp_view")
+    """view_x / view_z as the .scad file computes them (centred)."""
+    vw, vh = scad_value_pair("disp_view")
     if axis == "x":
-        return (W - pcb[0]) / 2 + off[0] + (panel[0] - view[0]) / 2
-    return (H - pcb[1]) / 2 + off[1] + (panel[1] - view[1]) / 2
+        return (scad_value("W") - vw) / 2
+    return (scad_value("H") - vh) / 2
 
 
 if __name__ == "__main__":

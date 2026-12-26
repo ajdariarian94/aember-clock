@@ -5,8 +5,8 @@ A touch-screen alarm clock with the weather, as a container for
 ([website](https://ajdariarian94.github.io/aember-website/)): the time, the
 date, today's weather from [Open-Meteo](https://open-meteo.com) (free, no
 key), an alarm with snooze, and settings (city, 12/24 h). aember's
-reference device: a Raspberry Pi Zero 2 W, a 3.5" 480x320 touch display and
-a small speaker in a 3D-printed case.
+reference device: a Raspberry Pi Zero 2 W, a 5" 800x480 touch screen with
+dimmable backlight and a small speaker in a 3D-printed case.
 
 ```
  Nuremberg                                   🔔 07:30
@@ -49,35 +49,23 @@ viewers.
 
 ## Hardware
 
-The case is drawn for the first option below. Prices are rough retail
-(end of 2026, one unit; they move, Pi prices rose with memory prices).
+**What to buy, wiring, and what aember still needs per part:
+[hardware/BOM.md](hardware/BOM.md).** In short (≈ $95–130 for one):
 
-| Part | 3.5" build (the case today) | 7" build (bigger screen) |
-|---|---|---|
-| Board | Raspberry Pi Zero 2 W: 4× Cortex-A53, 512 MB, Wi-Fi 2.4 GHz, Bluetooth 4.2 (~$15–18) | the same |
-| Screen | 3.5" SPI TFT 480x320, touch (~$12–20) | 7" HDMI IPS 1024x600, capacitive USB touch (~$35–45) |
-| Sound | MAX98357A I2S amplifier + 3 W speaker (~$5–7) | the same |
-| Clock offline | DS3231 RTC (~$2–3, optional) | the same |
-| Storage, power | 8–16 GB microSD, 5 V 2.5 A USB supply (~$10–13) | 5 V 3 A (the screen draws ~0.5 A) |
-| Case | PLA, ~100 g (~$2–4) | PLA, ~250 g (~$5–8), new model |
-| **Total** | **≈ $50–65** | **≈ $75–90** |
+- Raspberry Pi Zero 2 W: the cheapest board with Wi-Fi and Bluetooth that
+  aember's aarch64 build targets (cheaper Linux boards have 64–256 MB or
+  need a new board port; an ESP32 can't run Linux).
+- Waveshare 5inch HDMI LCD (H): 800x480, capacitive touch over USB, no
+  screen driver needed; dimmable at night after Waveshare's PWM mod.
+- MAX98357A I2S amplifier + 28 mm speaker, DS3231 clock (optional),
+  16 GB microSD, 5.1 V 2.5 A supply, a slim mini-HDMI cable.
 
-Why the Zero 2 W: the cheapest board with Wi-Fi and Bluetooth that aember
-already supports (aarch64, Broadcom like the Pi 4; aember-resources ships
-its Wi-Fi driver). Cheaper Linux boards (Luckfox Pico, Milk-V Duo: 64–256
-MB) or ones with more for the money (Orange Pi Zero 2W, Radxa Zero 3W:
-1 GB, Wi-Fi 5) would each need a new aember board port. Microcontrollers
-(ESP32) can't run Linux, so not aember.
+The case (`cad/`) is 128 x 97 x 55 mm, two shells, four M3 screws; the
+screen is clamped by the back shell's lip (no mounting holes needed).
 
-The 7" screen goes on the Zero 2 W's mini-HDMI (the board has no DSI
-port) and its touch on the USB port (OTG adapter); Qt's evdev input reads
-it like QEMU's tablet. The SPI screen needs a kernel overlay instead.
-
-Online: Wi-Fi (home network, or the phone's Wi-Fi hotspot) works with
-aember's `wifi` package; that is enough for the weather and for
-aember-fleet. Internet through the phone over Bluetooth (BT tethering,
-PAN) needs BlueZ and the `bnep` kernel module in aember-resources: not
-there yet. Either way a first-boot Wi-Fi setup screen is still to do.
+Online: Wi-Fi (home network or the phone's hotspot) is enough for the
+weather and aember-fleet. Internet through the phone over Bluetooth (PAN)
+needs Bluetooth in aember's kernel and BlueZ: not there yet.
 
 ## Status
 

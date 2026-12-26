@@ -1,0 +1,70 @@
+# What to buy (5" build)
+
+One clock. For two (one to give away, one for demos) buy everything twice.
+Prices are rough retail at the end of 2026 and move; the case
+(`cad/aember-clock.scad`) is drawn for exactly these parts.
+
+## Parts
+
+| # | Part | Pick | Why this one | ≈ Price |
+|---|---|---|---|---|
+| 1 | Board | **Raspberry Pi Zero 2 W** (without header, or "WH" with one) | 4× Cortex-A53, 512 MB, Wi-Fi 2.4 GHz + Bluetooth 4.2 on board; aember's aarch64 build | $15–18 |
+| 2 | Screen | **Waveshare 5inch HDMI LCD (H)**: 800x480 IPS, 5-point capacitive touch, tempered glass | HDMI + USB touch need no screen driver; Waveshare documents a PWM backlight mod (see "Dimming") | $40–50 |
+| 3 | HDMI cable | Mini-HDMI (Pi) to HDMI (screen), **flat FPC ribbon kit, 10–20 cm** (or a short slim cable with 90° plugs) | a normal cable doesn't bend into the 25 mm behind the screen | $6–10 |
+| 4 | Touch cable | Micro-USB OTG (Pi's USB port) to the screen's touch port: **short, 10–15 cm**; check the screen's port (micro-USB or USB-C) before ordering | the touch is a USB device; it also powers the screen | $3–5 |
+| 5 | Amplifier | **MAX98357A I2S** 3 W class-D breakout (Adafruit 3006 or a clone) | digital audio straight from the Pi's pins, no sound card | $4–7 |
+| 6 | Speaker | **28 mm, 4–8 Ω, 2–3 W**, ≤ 6 mm deep | fits the ring under the top grille | $2–4 |
+| 7 | Clock without internet | **DS3231** mini RTC module (for the Pi, with CR1220/LIR2032 cell) | keeps the time across power cuts without Wi-Fi; optional | $2–4 |
+| 8 | Storage | **microSD 16 GB**, A1, a known brand (SanDisk, Samsung) | aember's image is small; brand cards survive power cuts better | $5–7 |
+| 9 | Power | **5.1 V 2.5 A micro-USB supply** (the official Pi one) | the Pi plus the screen's backlight (~0.5 A) | $8–10 |
+| 10 | Wires | Female-female Dupont jumpers, 10 cm (amp, RTC, PWM: about 10) | no soldering on the Pi if it has a header | $2–3 |
+| 11 | Screws, feet, foam | **4× M3x10 self-tapping** (plastic), **4× 8 mm rubber feet**, **1 mm foam tape** (strip for the screen's rim) | the case: screws join the shells, the foam presses the screen | $3–5 |
+| 12 | Case | PLA or PETG, ~180 g (front and back, `cad/stl/`) | PETG if it stands in a sunny window | $4–6 |
+
+**Total ≈ $95–130** for one clock (the screen is most of it).
+Tools: soldering iron (amp/RTC headers, the PWM mod), small screwdriver,
+a 3D printer (or a printing service).
+
+## Dimming (do this before closing the case)
+
+The screen's backlight is dimmed by the Pi over PWM: Waveshare's
+"PWM control backlight" manual (5inch HDMI LCD (G)/(H)) says to remove a
+22 Ω resistor on the screen's board and wire its pad to a Pi PWM pin.
+The manual uses GPIO 18, but the amplifier needs that pin (I2S), so use
+**GPIO 13** (pin 33, the second PWM channel). Then the clock sets the
+brightness itself (dark at night). Check the resistor on your board revision against the manual first;
+without the mod the screen has only its own buttons (no night dimming).
+
+## Wiring (Pi Zero 2 W pins)
+
+| From | To (Pi pin) |
+|---|---|
+| Screen HDMI | mini-HDMI (FPC cable) |
+| Screen touch USB | the inner micro-USB ("USB", not "PWR") via the OTG cable |
+| Screen PWM pad (after the mod) | GPIO 13 (pin 33) |
+| MAX98357A VIN / GND | 5 V (pin 2) / GND (pin 6) |
+| MAX98357A BCLK / LRC / DIN | GPIO 18 (pin 12) / GPIO 19 (pin 35) / GPIO 21 (pin 40) |
+| DS3231 VCC / GND / SDA / SCL | 3.3 V (pin 1) / GND (pin 9) / GPIO 2 (pin 3) / GPIO 3 (pin 5) |
+| Power | the micro-USB "PWR" port, through the case floor |
+
+## What aember still needs for these parts
+
+The board runs aember's aarch64 build in principle, but nothing here is
+tested on it yet. Per part (aember-resources kernel config,
+`meta-aember/recipes/kernel/files/`):
+
+| Part | In aember today | Missing |
+|---|---|---|
+| Pi Zero 2 W boot | aarch64 build, Pi 4's SD-card boot path | its device tree (`bcm2837-rpi-zero-2-w.dtb`), a board profile, `config.txt` |
+| USB (touch) | `CONFIG_USB_HID` | the Zero's USB controller driver (dwc2, host mode) |
+| HDMI | `CONFIG_DRM_VC4` (the Pi 4's HDMI console works) | check on the Zero 2 W |
+| Wi-Fi | brcmfmac driver, `wifi` package | the CYW43436 firmware (it ships only the Pi 4's BCM43455) |
+| Bluetooth (phone tethering) | nothing | kernel Bluetooth (`CONFIG_BT` is off), hci_uart/BCM, bnep, BlueZ, the chip's firmware |
+| Sound | nothing (`CONFIG_SOUND` off) | ALSA, the Pi's I2S driver, max98357a codec + overlay |
+| Backlight PWM | nothing | pwm-bcm2835 + overlay, a brightness setting in the clock |
+| RTC | nothing | I2C (i2c-bcm2835) and the DS3231 driver |
+
+All of it is aember-resources kernel and package work (a Yocto rebuild),
+tracked in aember's open items under "aember-clock". The clock app itself
+already runs on the screen size (it draws for any resolution; tests cover
+320x240 to 1920x1080) and takes USB touch input.
