@@ -25,6 +25,30 @@ Prices are rough retail at the end of 2026 and move; the case
 Tools: soldering iron (amp/RTC headers, the PWM mod), small screwdriver,
 a 3D printer (or a printing service).
 
+## Power
+
+Mains stays outside the case: a certified wall adapter (Germany: the
+official Raspberry Pi 5.1 V 2.5 A micro-USB supply, EU plug, CE marked,
+e.g. from Berrybase or Reichelt) and its 1.5 m cable come in through the
+floor to the Pi's "PWR" port. Inside everything is 5 V and below:
+
+| Part | Fed from | Current |
+|---|---|---|
+| Pi Zero 2 W | PWR port | 0.3–0.6 A |
+| Screen (backlight, touch) | the Pi's USB port, through the OTG cable | ~0.5 A at full brightness, less dimmed |
+| Amplifier | 5 V (pin 2) | up to ~0.6 A, only while the alarm rings |
+| RTC | 3.3 V (pin 1) | almost nothing |
+
+Peak about 1.8 A, so the 2.5 A supply has room. A thin no-name cable or a
+5.0 V phone charger causes undervoltage (random resets): use the official
+supply. Average draw about 3–4 W: roughly 30 kWh, about 10 € a year.
+
+Power cuts: aember is made to have its plug pulled at any time, the
+settings are saved atomically, and the DS3231 keeps the time. During the
+cut the clock is off and can't ring, like any plug-in alarm clock; a UPS
+HAT for the Pi Zero with a small Li-ion cell (~$20) would bridge it
+(optional, not in the case today).
+
 ## Dimming (do this before closing the case)
 
 The screen's backlight is dimmed by the Pi over PWM: Waveshare's
