@@ -118,10 +118,19 @@ module lip_ring() {
       translate([x, Df - lip - 1, H / 2 - side_open / 2])
         cube([t + gap + lip_t + 2, lip + 2, side_open]);
   }
-  for (x = screw_x) for (top = [0, 1])
-    translate([x - block[0] / 2, Df - lip,
-               top ? H - t - gap - lip_t - block[2] + 0.01 : t + gap + lip_t - 0.01])
-      cube(block);
+  for (x = screw_x) for (top = [0, 1]) {
+    z0 = top ? H - t - gap - lip_t - block[2] + 0.01 : t + gap + lip_t - 0.01;
+    translate([x - block[0] / 2, Df - lip, z0]) cube(block);
+    // A 45° ramp from the block to the shell's wall: the back shell prints
+    // back wall down, and the block would hang in the air without it.
+    reach = top ? H - t - z0 : z0 + block[2] - t;
+    hull() {
+      translate([x - block[0] / 2, Df - 0.01, top ? z0 : t - 0.01])
+        cube([block[0], 0.01, reach + 0.01]);
+      translate([x - block[0] / 2, Df + reach, top ? H - t - 0.01 : t - 0.01])
+        cube([block[0], 0.01, 0.02]);
+    }
+  }
 }
 
 module case_back() {

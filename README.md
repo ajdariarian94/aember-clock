@@ -62,6 +62,7 @@ viewers.
 
 The case (`cad/`) is 128 x 97 x 55 mm, two shells, four M3 screws; the
 screen is clamped by the back shell's lip (no mounting holes needed).
+Printing and assembly: [hardware/PRINTING.md](hardware/PRINTING.md).
 
 Online: Wi-Fi (home network or the phone's hotspot) is enough for the
 weather and aember-fleet. Internet through the phone over Bluetooth (PAN)

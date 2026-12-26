@@ -18,8 +18,8 @@ Prices are rough retail at the end of 2026 and move; the case
 | 8 | Storage | **microSD 16 GB**, A1, a known brand (SanDisk, Samsung) | aember's image is small; brand cards survive power cuts better | $5–7 |
 | 9 | Power | **5.1 V 2.5 A micro-USB supply** (the official Pi one) | the Pi plus the screen's backlight (~0.5 A) | $8–10 |
 | 10 | Wires | Female-female Dupont jumpers, 10 cm (amp, RTC, PWM: about 10) | no soldering on the Pi if it has a header | $2–3 |
-| 11 | Screws, feet, foam | **4× M3x10 self-tapping** (plastic), **4× 8 mm rubber feet**, **1 mm foam tape** (strip for the screen's rim) | the case: screws join the shells, the foam presses the screen | $3–5 |
-| 12 | Case | PLA or PETG, ~180 g (front and back, `cad/stl/`) | PETG if it stands in a sunny window | $4–6 |
+| 11 | Screws, feet, foam | **4× M3x10 self-tapping** (plastic), **4× M2.5x5 self-tapping** (the Pi), **4× 8 mm rubber feet**, **1 mm foam tape** (strip for the screen's rim) | the case: screws join the shells, the foam presses the screen | $3–5 |
+| 12 | Case | PLA or PETG, ~125 g (front and back, `cad/stl/`; [PRINTING.md](PRINTING.md)) | PETG if it stands in a sunny window | $4–6 |
 
 **Total ≈ $95–130** for one clock (the screen is most of it).
 Tools: soldering iron (amp/RTC headers, the PWM mod), small screwdriver,
