@@ -20,15 +20,19 @@ a small speaker in a 3D-printed case.
 
 ## Build and run
 
-In the dev container (`.devcontainer/`, aember's image):
+In the dev container (`.devcontainer/`, aember's image; it mounts the
+whole workspace, so the sibling `aember` checkout and its SDKs are used):
 
 ```bash
-git submodule update --init
-aember-cli/run.py test                       # unit tests (x64 SDK)
-aember-cli/run.py all -a aarch64-poky-linux  # SDK, build, pack → build/aember-out/
-tools/qemu-demo.sh                           # in aember on QEMU: click the window
-tools/qemu-demo.sh --check                   # headless: boots, clicks "Alarm", checks
+aember-cli/run.py test                          # unit tests (x64 SDK)
+aember-cli/run.py all -a aarch64-poky-linux     # build, pack → build/aember-out/
+tools/qemu-demo.sh                              # in aember on QEMU (x64): click the window
+tools/qemu-demo.sh -a aarch64-poky-linux        # the same on aarch64
+tools/qemu-demo.sh --check [-a ARCH]            # headless: boots, clicks "Alarm", checks
 ```
+
+The CLI here is `aember-cli/run.py` (aember's own `aember` command is only
+installed in aember's dev container).
 
 On a PC: `build/configure/.../aember-clock --offline --screenshot out.png --quit`.
 

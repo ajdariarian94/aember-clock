@@ -1,9 +1,13 @@
 #!/bin/bash
-# The clock in aember on QEMU (x64): build and pack the container, put it
-# into an aember checkout's x64 image in place of aember-monitor (they would
-# share the screen), boot it. Click the window like a touch screen.
+# The clock in aember on QEMU: build and pack the container, put it into an
+# aember checkout's image in place of aember-monitor (they would share the
+# screen), boot it. Click the window like a touch screen.
 #
-#   tools/qemu-demo.sh [--check] [/aember_ws/aember]
+#   tools/qemu-demo.sh [--check] [-a ARCH] [/aember_ws/aember]
+#
+# ARCH: x64-poky-linux (default) or aarch64-poky-linux (and their -musl);
+# those QEMU windows have a USB tablet (aember's launch profiles), so clicks
+# land where the mouse is.
 #
 # --check: headless; waits for the clock, takes a screenshot, clicks
 # "Alarm" through QMP and takes another (build/qemu/*.png); fails unless
@@ -15,10 +19,23 @@
 set -euo pipefail
 
 CHECK=0
-if [ "${1:-}" = "--check" ]; then CHECK=1; shift; fi
-CLOCK="$(cd "$(dirname "$0")/.." && pwd)"
-AEMBER="${1:-/aember_ws/aember}"
 ARCH=x64-poky-linux
+AEMBER=/aember_ws/aember
+while [ $# -gt 0 ]; do
+  case "$1" in
+    --check) CHECK=1 ;;
+    -a | --arch) ARCH="$2"; shift ;;
+    -h | --help) sed -n '2,17p' "$0"; exit 0 ;;
+    -*) echo "unknown option $1 (see --help)" >&2; exit 2 ;;
+    *) AEMBER="$1" ;;
+  esac
+  shift
+done
+case "$ARCH" in
+  x64-poky-linux | x64-poky-linux-musl | aarch64-poky-linux | aarch64-poky-linux-musl) ;;
+  *) echo "$ARCH: no clickable QEMU window yet (x64 and aarch64 only)" >&2; exit 2 ;;
+esac
+CLOCK="$(cd "$(dirname "$0")/.." && pwd)"
 OVERLAY="$AEMBER/resources/$ARCH/rootfs"
 WORK="$CLOCK/build/qemu"
 export PATH=/venv/bin:$PATH:/usr/sbin
@@ -29,7 +46,14 @@ export AEMBER_RESOURCES_DIR="${AEMBER_RESOURCES_DIR:-$AEMBER/build/aember-resour
 # sets it).
 if type -P aember >/dev/null; then AE=(aember); else AE=(/venv/bin/python "$AEMBER/aember-cli/run.py"); fi
 
-[ -d "$OVERLAY/etc/aember" ] || { echo "no aember overlay at $OVERLAY" >&2; exit 2; }
+[ -d "$OVERLAY/etc/aember" ] || {
+  echo "no aember checkout at $AEMBER (overlay $OVERLAY missing)" >&2
+  exit 2
+}
+[ -n "${HOST_ROOT_PATH:-}" ] || {
+  echo "HOST_ROOT_PATH is not set (the aember checkout's path on the Docker host)" >&2
+  exit 2
+}
 rm -rf "$WORK" && mkdir -p "$WORK"
 cp "$OVERLAY/etc/aember/containers.json" "$WORK/containers.json.orig"
 restore() {
@@ -51,21 +75,21 @@ c = json.load(open(path))
 c["containers"] = [e for e in c["containers"] if e["name"] != "aember-monitor"]
 json.dump(c, open(path, "w"), indent=2)
 PY
-(cd "$AEMBER" && "${AE[@]}" app pack >"$WORK/pack.log" 2>&1) || { tail -30 "$WORK/pack.log"; exit 1; }
+(cd "$AEMBER" && "${AE[@]}" app pack --architecture "$ARCH" >"$WORK/pack.log" 2>&1) || { tail -30 "$WORK/pack.log"; exit 1; }
 restore
 trap - EXIT
 
 if [ $CHECK = 0 ]; then
   echo "demo: 3/3 QEMU window: the clock comes up ~15 s after boot; click it"
-  cd "$AEMBER" && exec "${AE[@]}" app launch
+  cd "$AEMBER" && exec "${AE[@]}" app launch --architecture "$ARCH"
 fi
 
 echo "demo: 3/3 QEMU headless, screenshot, click, screenshot"
 QMP="$WORK/qmp.sock"
 LOG="$WORK/boot.log"
-(cd "$AEMBER" && timeout 150 "${AE[@]}" app launch --headless --timeout 120 --qmp "$QMP") >"$LOG" 2>&1 &
+(cd "$AEMBER" && timeout 300 "${AE[@]}" app launch --architecture "$ARCH" --headless --timeout 270 --qmp "$QMP") >"$LOG" 2>&1 &
 QEMU=$!
-for _ in $(seq 90); do
+for _ in $(seq 240); do
   sleep 1
   grep -a -q "Container 'aember-clock': starting -> running" "$LOG" && break
 done

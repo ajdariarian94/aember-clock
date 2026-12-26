@@ -1,25 +1,36 @@
 {
     "name": "aember-clock",
     // aember's dev image: Ubuntu, cmake, ninja, docker CLI, squashfs-tools,
-    // QEMU, python. The aember-resources SDKs come with `aember sdk -a <arch>`.
+    // QEMU, python. The whole workspace is mounted (its parent folder at
+    // /aember_ws), so the clock builds with aember's SDKs and
+    // tools/qemu-demo.sh boots it in the sibling aember checkout.
     "image": "ghcr.io/ajdariarian94/aember-dev:latest",
     "runArgs": [
         "--net=host",
+        "--privileged",
         "--ulimit", "core=0",
         "-v", "/var/run/docker.sock:/var/run/docker.sock",
-        "-e", "DOCKER_HOST=unix:///var/run/docker.sock"
+        "-e", "DOCKER_HOST=unix:///var/run/docker.sock",
+        // aember app pack runs guestfish in a sibling container that mounts
+        // the aember checkout by its path on the host.
+        "-e", "HOST_ROOT_PATH=${localWorkspaceFolder}/../aember",
+        // The QEMU window (WSLg / X11).
+        "-e", "DISPLAY",
+        "-v", "/tmp/.X11-unix:/tmp/.X11-unix"
     ],
     "workspaceFolder": "/aember_ws/aember-clock",
-    "workspaceMount": "source=${localWorkspaceFolder},target=/aember_ws/aember-clock,type=bind",
+    "workspaceMount": "source=${localWorkspaceFolder}/..,target=/aember_ws,type=bind",
     "remoteUser": "dev",
-    "postStartCommand": "git -C /aember_ws/aember-clock submodule update --init",
+    "postStartCommand": "/aember_ws/aember-clock/tools/dev-init.sh",
     "customizations": {
         "vscode": {
             "extensions": [
                 "anthropic.claude-code",
                 "ms-vscode.cmake-tools",
                 "llvm-vs-code-extensions.vscode-clangd",
-                "ms-python.python"
+                "ms-python.python",
+                "cesium.gltf-vscode",
+                "mtsmfm.vscode-stl-viewer"
             ]
         }
     }
