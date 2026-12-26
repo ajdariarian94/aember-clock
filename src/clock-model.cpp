@@ -23,10 +23,12 @@ qint64 ClockModel::LocalSeconds(qint64 utc_s) const {
 
 ClockModel::Effect ClockModel::Tap(QPointF pos, QSizeF size, qint64 utc_s) {
   last_tap_s_ = utc_s;
-  return Apply(HitTest(view(), size, pos), utc_s);
+  const auto button = HitButton(view(), size, pos);
+  if (!button) return {};
+  return Apply(button->action, utc_s, button->arg);
 }
 
-ClockModel::Effect ClockModel::Apply(Action action, qint64 utc_s) {
+ClockModel::Effect ClockModel::Apply(Action action, qint64 utc_s, int arg) {
   last_tap_s_ = utc_s;
   Effect e;
   const int cities = static_cast<int>(Cities().size());
@@ -44,7 +46,58 @@ ClockModel::Effect ClockModel::Apply(Action action, qint64 utc_s) {
       screen_ = Screen::kSettings;
       break;
     case Action::kBack:
-      screen_ = Screen::kClock;
+      // The Wi-Fi screens go back one step; the others to the clock.
+      screen_ = screen_ == Screen::kWifiPassword ? Screen::kWifi
+                : screen_ == Screen::kWifi       ? Screen::kSettings
+                                                 : Screen::kClock;
+      password_.clear();
+      break;
+    case Action::kOpenWifi:
+    case Action::kWifiRescan:
+      screen_ = Screen::kWifi;
+      wifi_status_ = QStringLiteral("Scanning");
+      e.wifi_scan = true;
+      break;
+    case Action::kWifiPick: {
+      if (arg < 0 || arg >= static_cast<int>(wifi_networks_.size())) return e;
+      wifi_selected_ = arg;
+      password_.clear();
+      keys_ = Keys::kLower;
+      const WifiNetwork& w = wifi_networks_[static_cast<size_t>(arg)];
+      if (w.secured) {
+        wifi_status_.clear();
+        screen_ = Screen::kWifiPassword;
+      } else {
+        wifi_status_ = QStringLiteral("Connecting to %1").arg(w.ssid);
+        e.wifi_join = w;
+      }
+      break;
+    }
+    case Action::kKey:
+      if (arg <= 0 || password_.size() >= 63) return e;
+      password_ += QChar(arg);
+      if (keys_ == Keys::kUpper) keys_ = Keys::kLower;  // one capital
+      break;
+    case Action::kKeyBackspace:
+      password_.chop(1);
+      break;
+    case Action::kKeyShift:
+      keys_ = keys_ == Keys::kUpper ? Keys::kLower : Keys::kUpper;
+      break;
+    case Action::kKeySymbols:
+      keys_ = keys_ == Keys::kSymbols ? Keys::kLower : Keys::kSymbols;
+      break;
+    case Action::kWifiJoin:
+      if (wifi_selected_ < 0 ||
+          wifi_selected_ >= static_cast<int>(wifi_networks_.size())) {
+        return e;
+      }
+      if (password_.size() < 8) {
+        wifi_status_ = QStringLiteral("At least 8 characters");
+        break;
+      }
+      wifi_status_ = QStringLiteral("Connecting");
+      e.wifi_join = wifi_networks_[static_cast<size_t>(wifi_selected_)];
       break;
     case Action::kHourUp:
       settings_.alarm_hour = (settings_.alarm_hour + 1) % 24;
@@ -107,6 +160,7 @@ bool ClockModel::Tick(qint64 utc_s) {
   utc_s_ = utc_s;
   if (screen_ != Screen::kClock && utc_s - last_tap_s_ >= kIdleBackS) {
     screen_ = Screen::kClock;
+    password_.clear();
   }
   return alarm_.Tick(settings_, LocalSeconds(utc_s));
 }
@@ -120,6 +174,26 @@ void ClockModel::SetWeatherStatus(const QString& status) {
   weather_status_ = status;
 }
 
+void ClockModel::SetWifiNetworks(std::vector<WifiNetwork> networks) {
+  wifi_networks_ = std::move(networks);
+  wifi_selected_ = -1;
+  if (screen_ == Screen::kWifiPassword) screen_ = Screen::kWifi;
+}
+
+void ClockModel::SetWifiStatus(const QString& status) {
+  wifi_status_ = status;
+}
+
+void ClockModel::SetWifiConnected(const QString& ssid) {
+  wifi_connected_ = ssid;
+}
+
+void ClockModel::WifiJoined(const QString& status) {
+  wifi_status_ = status;
+  password_.clear();
+  if (screen_ == Screen::kWifiPassword) screen_ = Screen::kWifi;
+}
+
 View ClockModel::view() const {
   View v;
   v.screen = screen_;
@@ -128,6 +202,12 @@ View ClockModel::view() const {
   v.weather_status = weather_status_;
   v.local_s = LocalSeconds(utc_s_);
   v.ringing = alarm_.ringing();
+  v.wifi_networks = wifi_networks_;
+  v.wifi_status = wifi_status_;
+  v.wifi_connected = wifi_connected_;
+  v.wifi_selected = wifi_selected_;
+  v.password = password_;
+  v.keys = keys_;
   v.snoozed_until = alarm_.snoozed_until();
   return v;
 }

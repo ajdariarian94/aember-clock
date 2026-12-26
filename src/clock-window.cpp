@@ -21,6 +21,8 @@ namespace {
 constexpr int kWeatherEveryMs = 15 * 60 * 1000;
 constexpr int kWeatherRetryMs = 60 * 1000;
 constexpr int kWeatherTimeoutMs = 15 * 1000;
+constexpr int kWifiScanMs = 4000;
+constexpr int kWifiJoinWaitTicks = 30;  // seconds to wait for COMPLETED
 /// Online: the screenshot waits this many ticks for the weather at most.
 constexpr int kScreenshotWaitTicks = 10;
 
@@ -82,6 +84,12 @@ void ClockWindow::Tick() {
   if (model_.Tick(options_.now())) Log(QStringLiteral("alarm ringing"));
   backlight_.Set(model_.BacklightPercentAt(options_.now()));
   UpdateSound();
+  if (wifi_check_ticks_ > 0) {
+    if (--wifi_check_ticks_ == 0) {
+      model_.SetWifiStatus(QStringLiteral("Not connected: check the password"));
+    }
+    CheckWifi();
+  }
   update();
   const bool ready = options_.offline ||
                      model_.view().weather_status.isEmpty() ||
@@ -150,7 +158,51 @@ void ClockWindow::Handle(const ClockModel::Effect& effect) {
     Log(QStringLiteral("could not save %1").arg(options_.settings_path));
   }
   if (effect.fetch_weather) FetchWeather();
+  if (effect.wifi_scan) ScanWifi();
+  if (effect.wifi_join) JoinWifi(*effect.wifi_join);
   if (effect.repaint) update();
+}
+
+void ClockWindow::ScanWifi() {
+  CheckWifi();
+  if (options_.offline || !wpa_.Request(QStringLiteral("SCAN"))) {
+    model_.SetWifiStatus(QStringLiteral("Wi-Fi is not available"));
+    return;
+  }
+  // Results take a few seconds (FAIL-BUSY: a scan runs already, fine too).
+  QTimer::singleShot(kWifiScanMs, this, [this] {
+    const auto results = wpa_.Request(QStringLiteral("SCAN_RESULTS"));
+    model_.SetWifiNetworks(results ? ParseScanResults(*results)
+                                   : std::vector<WifiNetwork>{});
+    model_.SetWifiStatus(results ? QString{}
+                                 : QStringLiteral("Wi-Fi is not available"));
+    update();
+  });
+}
+
+void ClockWindow::JoinWifi(const WifiNetwork& network) {
+  const QString error = wpa_.Join(network, model_.view().password);
+  Log(QStringLiteral("wifi: join %1: %2")
+          .arg(network.ssid, error.isEmpty() ? QStringLiteral("ok") : error));
+  model_.WifiJoined(error.isEmpty()
+                        ? QStringLiteral("Connecting to %1").arg(network.ssid)
+                        : error);
+  joining_ = error.isEmpty() ? network.ssid : QString{};
+  wifi_check_ticks_ = error.isEmpty() ? kWifiJoinWaitTicks : 0;
+  update();
+}
+
+void ClockWindow::CheckWifi() {
+  if (options_.offline) return;
+  const auto status = wpa_.Request(QStringLiteral("STATUS"));
+  const QString ssid =
+      status ? ConnectedSsid(*status).value_or(QString{}) : QString{};
+  model_.SetWifiConnected(ssid);
+  if (wifi_check_ticks_ > 0 && !joining_.isEmpty() && ssid == joining_) {
+    model_.SetWifiStatus(QStringLiteral("Connected to %1").arg(ssid));
+    wifi_check_ticks_ = 0;
+    weather_timer_.start(kWeatherRetryMs);  // DHCP first, then the weather
+  }
 }
 
 void ClockWindow::TapAt(QPointF pos) {

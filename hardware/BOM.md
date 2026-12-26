@@ -94,3 +94,19 @@ aember app pack --architecture aarch64-poky-linux --board rpi-zero2w-clock
 aember rpi image --overlay aember-max98357a --overlay aember-pwm-backlight --overlay aember-ds3231
 aember rpi flash --device /dev/sdX
 ```
+
+Wi-Fi set up on the clock itself (Settings → Wi-Fi: scan, pick, type the
+password): the board's wpa_supplicant keeps what the clock adds in a
+writable file. In the board's rootfs overlay:
+
+- `etc/aember/network.json`: `{"name": "wlan0", "mode": "dhcp", "required": false}`
+- the `wpa_supplicant` service with
+  `"args": ["-i", "wlan0", "-D", "nl80211", "-c", "/var/lib/aember-wifi/wpa_supplicant.conf"]`
+- `var/lib/aember-wifi/wpa_supplicant.conf` (the data partition: kept
+  across updates):
+
+  ```
+  ctrl_interface=/run/wpa_supplicant
+  update_config=1
+  country=DE
+  ```

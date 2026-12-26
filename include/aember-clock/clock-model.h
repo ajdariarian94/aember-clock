@@ -28,17 +28,27 @@ class ClockModel {
     bool repaint = false;
     bool save_settings = false;  ///< the settings changed: write them
     bool fetch_weather = false;  ///< the city changed: ask again
+    bool wifi_scan = false;      ///< the Wi-Fi list opened or Rescan
+    /// Join this network with View::password (Join on the keyboard).
+    std::optional<WifiNetwork> wifi_join;
   };
 
   /// A tap (or click) at @p pos on a frame of @p size.
   Effect Tap(QPointF pos, QSizeF size, qint64 utc_s);
-  Effect Apply(Action action, qint64 utc_s);
+  /// @p arg: Button::arg (the network for kWifiPick, the character for
+  /// kKey).
+  Effect Apply(Action action, qint64 utc_s, int arg = -1);
 
   /// Once a second. Returns true when the alarm starts ringing.
   bool Tick(qint64 utc_s);
 
   void SetWeather(const Weather& weather);
   void SetWeatherStatus(const QString& status);
+  void SetWifiNetworks(std::vector<WifiNetwork> networks);
+  void SetWifiStatus(const QString& status);
+  void SetWifiConnected(const QString& ssid);
+  /// After a join: back to the list (the password is forgotten).
+  void WifiJoined(const QString& status);
 
   /// UTC plus the place's offset: the weather service's (DST included)
   /// once known, the city's standard offset before.
@@ -58,6 +68,12 @@ class ClockModel {
   QString weather_status_;
   qint64 utc_s_ = 0;
   qint64 last_tap_s_ = 0;
+  std::vector<WifiNetwork> wifi_networks_;
+  QString wifi_status_;
+  QString wifi_connected_;
+  int wifi_selected_ = -1;
+  QString password_;
+  Keys keys_ = Keys::kLower;
 };
 
 }  // namespace aember::clock

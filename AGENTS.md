@@ -23,6 +23,7 @@ include/aember-clock/clock-window.h  QRasterWindow: timers, network, mouse/touch
 include/aember-clock/platform.h      linuxfb or offscreen; evdev scan for absolute pointers
 include/aember-clock/backlight.h     BacklightPercent (night dimming, pure) + sysfs writer
 include/aember-clock/alarm-sound.h   AlarmPcm (the beeps, pure) + raw-ALSA player thread
+include/aember-clock/wifi.h          scan results/join commands (pure) + wpa_supplicant client
 src/main.cpp                         flags, platform, input, fonts
 tests/test_clock.cpp                 Qt Test
 cad/aember-clock.scad, cad/build.py  the case → cad/stl/*.stl, cad/aember-clock.gltf/.glb
@@ -41,6 +42,14 @@ tools/qemu-demo.sh, tools/qmp.py     the clock in aember on QEMU (window or --ch
 - Input: linuxfb's evdev handlers. Qt's static discovery misses absolute
   pointers without BTN_TOUCH (QEMU's usb-tablet): main.cpp finds them and
   sets `QT_QPA_EVDEV_MOUSE_PARAMETERS=<dev>:abs`. `/dev/input` is bound.
+- Wi-Fi: Settings → Wi-Fi lists what wpa_supplicant scanned (control
+  socket `/run/wpa_supplicant/<if>`, bound in; replies come to an
+  abstract address, which crosses the container's mount namespace since
+  the clock has the host's network). A secured network opens the
+  on-screen keyboard; Join sends ADD_NETWORK, SET_NETWORK (SSID in hex,
+  quoted passphrase), SELECT_NETWORK, SAVE_CONFIG, then STATUS until
+  COMPLETED (30 s). The board config needs `update_config=1` on a
+  writable file (hardware/BOM.md). No wpa_supplicant: "not available".
 - Back to the clock face after 60 s without a tap; the alarm stops by
   itself after 20 min.
 - Backlight: `/sys/class/backlight/<first>/` (the aember-pwm-backlight

@@ -114,7 +114,7 @@ std::vector<Button> AlarmButtons(const View& v, QSizeF s) {
 }
 
 /// Row @p i of the settings screen.
-constexpr int kSettingsRows = 4;
+constexpr int kSettingsRows = 5;
 
 QRectF SettingsRow(QSizeF s, int i) {
   const double m = Margin(s);
@@ -165,6 +165,103 @@ std::vector<Button> SettingsButtons(const View& v, QSizeF s) {
                v.settings.night_dim ? QStringLiteral("Dim at night")
                                     : QStringLiteral("Always bright"),
                v.settings.night_dim});
+  const QRectF wifi = SettingsRow(s, 4);
+  b.push_back(
+      {{wifi.left() + label, wifi.top(), wifi.width() - label, wifi.height()},
+       Action::kOpenWifi,
+       v.wifi_connected.isEmpty() ? QStringLiteral("Set up") : v.wifi_connected,
+       false});
+  return b;
+}
+
+// The Wi-Fi list: kWifiRows networks, Rescan at the bottom.
+QRectF WifiRow(QSizeF s, int i) {
+  const double m = Margin(s);
+  const double top = m + s.height() * 0.15 + m;
+  const double bottom = s.height() - m - s.height() * 0.15 - m;
+  const double h = (bottom - top - (kWifiRows - 1) * m * 0.5) / kWifiRows;
+  return {m, top + i * (h + m * 0.5), s.width() - 2 * m, h};
+}
+
+int SignalBars(int dbm) {
+  return dbm >= -55 ? 4 : dbm >= -65 ? 3 : dbm >= -75 ? 2 : 1;
+}
+
+std::vector<Button> WifiButtons(const View& v, QSizeF s) {
+  std::vector<Button> b{
+      {BackRect(s), Action::kBack, QStringLiteral("Back"), false}};
+  const int n = std::min(kWifiRows, static_cast<int>(v.wifi_networks.size()));
+  for (int i = 0; i < n; ++i) {
+    const WifiNetwork& w = v.wifi_networks[static_cast<size_t>(i)];
+    Button row{WifiRow(s, i),
+               Action::kWifiPick,
+               w.secured ? w.ssid : QStringLiteral("%1  (open)").arg(w.ssid),
+               w.ssid == v.wifi_connected,
+               i};
+    row.bars = SignalBars(w.signal_dbm);
+    b.push_back(row);
+  }
+  const double m = Margin(s);
+  const double h = s.height() * 0.15;
+  const double w = std::max(s.width() * 0.3, h * 2.5);
+  b.push_back({{s.width() - m - w, s.height() - m - h, w, h},
+               Action::kWifiRescan,
+               QStringLiteral("Rescan"),
+               false});
+  return b;
+}
+
+// The password: a field under the title, then five rows of keys.
+QRectF PasswordField(QSizeF s) {
+  const double m = Margin(s);
+  return {
+      m, m + s.height() * 0.15 + m * 0.5, s.width() - 2 * m, s.height() * 0.12};
+}
+
+std::vector<Button> KeyboardButtons(const View& v, QSizeF s) {
+  std::vector<Button> b{
+      {BackRect(s), Action::kBack, QStringLiteral("Back"), false}};
+  const double m = Margin(s);
+  const QRectF field = PasswordField(s);
+  const double top = field.bottom() + m * 0.5;
+  const double gap = m * 0.25;
+  const double rows = 5;
+  const double h = (s.height() - m - top - (rows - 1) * gap) / rows;
+  const double cell = (s.width() - 2 * m) / 10;
+  const auto key = [&](int row, double col, double cols) {
+    return QRectF{
+        m + col * cell + gap / 2, top + row * (h + gap), cols * cell - gap, h};
+  };
+  const bool symbols = v.keys == Keys::kSymbols;
+  const bool upper = v.keys == Keys::kUpper;
+  const QString lines[3] = {
+      QStringLiteral("1234567890"),
+      symbols ? QStringLiteral("!#$%&*()-_") : QStringLiteral("qwertyuiop"),
+      symbols ? QStringLiteral("+=/\\:;'\"?,") : QStringLiteral("asdfghjkl@"),
+  };
+  for (int r = 0; r < 3; ++r) {
+    for (int c = 0; c < lines[r].size(); ++c) {
+      const QChar ch = upper ? lines[r][c].toUpper() : lines[r][c];
+      b.push_back({key(r, c, 1), Action::kKey, ch, false, ch.unicode()});
+    }
+  }
+  b.push_back({key(3, 0, 1.5), Action::kKeyShift, QStringLiteral("Aa"), upper});
+  const QString last =
+      symbols ? QStringLiteral("<>[]{}~") : QStringLiteral("zxcvbnm");
+  for (int c = 0; c < last.size(); ++c) {
+    const QChar ch = upper ? last[c].toUpper() : last[c];
+    b.push_back({key(3, 1.5 + c, 1), Action::kKey, ch, false, ch.unicode()});
+  }
+  b.push_back(
+      {key(3, 8.5, 1.5), Action::kKeyBackspace, QStringLiteral("Del"), false});
+  b.push_back({key(4, 0, 2),
+               Action::kKeySymbols,
+               symbols ? QStringLiteral("abc") : QStringLiteral("?#"),
+               false});
+  b.push_back({key(4, 2, 1), Action::kKey, QStringLiteral("."), false, '.'});
+  b.push_back(
+      {key(4, 3, 4), Action::kKey, QStringLiteral("space"), false, ' '});
+  b.push_back({key(4, 7, 3), Action::kWifiJoin, QStringLiteral("Join"), true});
   return b;
 }
 
@@ -249,8 +346,35 @@ void DrawButton(QPainter& p, QSizeF s, const Button& b) {
       break;
   }
   p.setPen(b.primary ? kTop : kText);
-  p.setFont(Font(s, 0.075, true));
-  p.drawText(b.rect, Qt::AlignCenter, b.label);
+  // Keys: as big as the key allows; names (networks) fit by eliding.
+  const double size = b.action == Action::kKey
+                          ? std::min(0.075, b.rect.height() * 0.55 / Unit(s))
+                          : 0.075;
+  p.setFont(Font(s, size, b.action != Action::kWifiPick));
+  const double pad = b.rect.height() * 0.2;
+  QRectF text = b.rect.adjusted(pad, 0, -pad, 0);
+  if (b.action == Action::kWifiPick) {
+    // Four bars, the strength's filled; the name after them.
+    const double bh = b.rect.height() * 0.5;
+    const double bw = bh * 0.22;
+    p.setPen(Qt::NoPen);
+    for (int i = 0; i < 4; ++i) {
+      const double h = bh * (i + 1) / 4;
+      QColor c = b.primary ? kTop : kText;
+      if (i >= b.bars) c.setAlphaF(0.25);
+      p.setBrush(c);
+      p.drawRect(QRectF{
+          text.left() + i * bw * 1.6, b.rect.center().y() + bh / 2 - h, bw, h});
+    }
+    text.setLeft(text.left() + 4 * bw * 1.6 + pad);
+    p.setPen(b.primary ? kTop : kText);
+  }
+  p.drawText(
+      text,
+      (b.action == Action::kWifiPick ? Qt::AlignLeft : Qt::AlignHCenter) |
+          Qt::AlignVCenter,
+      p.fontMetrics().elidedText(
+          b.label, Qt::ElideRight, static_cast<int>(text.width())));
 }
 
 /// A bell, for the alarm indicator.
@@ -613,6 +737,10 @@ void PaintSettings(QPainter& p, QSizeF s, const View& v) {
   p.drawText(QRectF{night.left(), night.top(), label, night.height()},
              Qt::AlignLeft | Qt::AlignVCenter,
              QStringLiteral("Night"));
+  const QRectF wifi = SettingsRow(s, 4);
+  p.drawText(QRectF{wifi.left(), wifi.top(), label, wifi.height()},
+             Qt::AlignLeft | Qt::AlignVCenter,
+             QStringLiteral("Wi-Fi"));
   const double arrow = city.height() * 1.2;
   p.setPen(kText);
   p.setFont(Font(s, 0.07, true));
@@ -631,15 +759,61 @@ void PaintSettings(QPainter& p, QSizeF s, const View& v) {
              QStringLiteral("%1 %").arg(v.settings.brightness));
 
   const double m = Margin(s);
+  const QRectF last = SettingsRow(s, 4);
   p.setPen(kDim);
   p.setFont(Font(s, 0.045));
   QString zone = v.weather && !v.weather->timezone.isEmpty()
                      ? v.weather->timezone
                      : QStringLiteral("time zone from the weather service");
   p.drawText(
-      QRectF{m, night.bottom(), s.width() - 2 * m, s.height() - night.bottom()},
+      QRectF{m, last.bottom(), s.width() - 2 * m, s.height() - last.bottom()},
       Qt::AlignLeft | Qt::AlignVCenter,
       QStringLiteral("%1 · weather by Open-Meteo.com").arg(zone));
+}
+
+void PaintWifi(QPainter& p, QSizeF s, const View& v) {
+  Title(p, s, QStringLiteral("Wi-Fi"));
+  const double m = Margin(s);
+  const double h = s.height() * 0.15;
+  p.setPen(kDim);
+  p.setFont(Font(s, 0.05));
+  QString status = v.wifi_status;
+  if (status.isEmpty() && v.wifi_networks.empty()) {
+    status = QStringLiteral("No networks found");
+  }
+  p.drawText(QRectF{m, s.height() - m - h, s.width() * 0.6, h},
+             Qt::AlignLeft | Qt::AlignVCenter,
+             p.fontMetrics().elidedText(
+                 status, Qt::ElideRight, static_cast<int>(s.width() * 0.6)));
+}
+
+void PaintKeyboard(QPainter& p, QSizeF s, const View& v) {
+  const QString ssid =
+      v.wifi_selected >= 0 &&
+              v.wifi_selected < static_cast<int>(v.wifi_networks.size())
+          ? v.wifi_networks[static_cast<size_t>(v.wifi_selected)].ssid
+          : QString{};
+  p.setFont(Font(s, 0.09, true));
+  Title(p,
+        s,
+        p.fontMetrics().elidedText(
+            ssid, Qt::ElideRight, static_cast<int>(s.width() * 0.55)));
+  const QRectF field = PasswordField(s);
+  p.setPen(Qt::NoPen);
+  p.setBrush(kPanel);
+  p.drawRoundedRect(field, field.height() * 0.2, field.height() * 0.2);
+  p.setFont(Font(s, 0.065));
+  p.setPen(v.password.isEmpty() ? kDim : kText);
+  const QString text = v.password.isEmpty() ? (v.wifi_status.isEmpty()
+                                                   ? QStringLiteral("Password")
+                                                   : v.wifi_status)
+                                            : v.password + QStringLiteral("_");
+  const double pad = field.height() * 0.3;
+  p.drawText(
+      field.adjusted(pad, 0, -pad, 0),
+      Qt::AlignLeft | Qt::AlignVCenter,
+      p.fontMetrics().elidedText(
+          text, Qt::ElideLeft, static_cast<int>(field.width() - 2 * pad)));
 }
 
 void PaintRinging(QPainter& p, QSizeF s, const View& v) {
@@ -668,15 +842,24 @@ std::vector<Button> Buttons(const View& v, QSizeF s) {
       return AlarmButtons(v, s);
     case Screen::kSettings:
       return SettingsButtons(v, s);
+    case Screen::kWifi:
+      return WifiButtons(v, s);
+    case Screen::kWifiPassword:
+      return KeyboardButtons(v, s);
   }
   return {};
 }
 
 Action HitTest(const View& v, QSizeF s, QPointF pos) {
+  const auto b = HitButton(v, s, pos);
+  return b ? b->action : Action::kNone;
+}
+
+std::optional<Button> HitButton(const View& v, QSizeF s, QPointF pos) {
   for (const Button& b : Buttons(v, s)) {
-    if (b.rect.contains(pos)) return b.action;
+    if (b.rect.contains(pos)) return b;
   }
-  return Action::kNone;
+  return std::nullopt;
 }
 
 QString FormatTime(int hour, int minute, bool use_24h) {
@@ -707,6 +890,12 @@ void Paint(QPainter& p, QSize size, const View& v) {
         break;
       case Screen::kSettings:
         PaintSettings(p, s, v);
+        break;
+      case Screen::kWifi:
+        PaintWifi(p, s, v);
+        break;
+      case Screen::kWifiPassword:
+        PaintKeyboard(p, s, v);
         break;
     }
   }
