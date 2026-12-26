@@ -1,0 +1,40 @@
+{
+  "name": "aember-clock",
+  "command": [
+    "/usr/bin/aember-clock"
+  ],
+  "env": {
+    "QT_PLUGIN_PATH": "/usr/lib/plugins",
+    "QT_QPA_FB_HIDECURSOR": "1",
+    "LC_ALL": "C.UTF-8"
+  },
+  "network": "host",
+  "services": [
+    "aember-netd"
+  ],
+  "devices": [
+    "/dev/fb0",
+    "/dev/input"
+  ],
+  "restart_policy": "always",
+  "max_restart_attempts": 0,
+  "restart_delay": 2,
+  "stop_timeout": 5,
+  "console_log": true,
+  "compression": "xz",
+  "lxc": [
+    "# The settings: /var/lib/aember-clock on the device (kept across updates of this container)",
+    "lxc.hook.pre-start = /bin/sh -c \"mkdir -p /var/lib/aember-clock\"",
+    "lxc.mount.entry = /var/lib/aember-clock var/lib/aember-clock none bind,create=dir 0 0",
+    "# DNS for the weather: aember-netd's resolv.conf, read-only",
+    "lxc.mount.entry = /etc/resolv.conf etc/resolv.conf none bind,ro,create=file,optional 0 0"
+  ],
+  "files": [
+    {
+      "src": "{sysroot}/usr/lib/locale/locale-archive",
+      "dst": "/usr/lib/locale/locale-archive",
+      "mode": "0644",
+      "optional": true
+    }
+  ]
+}

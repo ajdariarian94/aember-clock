@@ -1,0 +1,61 @@
+# AGENTS.md
+
+Guidance for AI coding agents working in **aember-clock**.
+
+## What this repo is
+
+A touch-screen alarm clock (time, date, weather, alarm, settings) packed as
+an LXC container for aember, and the 3D-printed case of the device it runs
+on (Pi Zero 2 W, 3.5" 480x320 touch display, I2S amplifier + speaker,
+DS3231). Built like `../aember-monitor`: the SDK's minimal Qt (Core, Gui,
+Network; linuxfb, offscreen), the shared CLI from the aember-build-helper
+submodule. Siblings: `../aember`, `../aember-resources`.
+
+## Layout
+
+```
+include/aember-clock/weather.h       Open-Meteo URL + lenient parser, WMO code → Sky/text
+include/aember-clock/settings.h      Settings, the city list, JSON load/save (atomic)
+include/aember-clock/alarm.h         Alarm: ring at the minute, snooze, auto-stop (pure)
+include/aember-clock/ui.h            View, Buttons()/HitTest()/Paint(): the screens (pure)
+include/aember-clock/clock-model.h   ClockModel: taps and ticks → state + effects (pure)
+include/aember-clock/clock-window.h  QRasterWindow: timers, network, mouse/touch
+include/aember-clock/platform.h      linuxfb or offscreen; evdev scan for absolute pointers
+src/main.cpp                         flags, platform, input, fonts
+tests/test_clock.cpp                 Qt Test
+cad/aember-clock.scad, cad/build.py  the case → cad/stl/*.stl, cad/aember-clock.glb
+tools/qemu-demo.sh, tools/qmp.py     the clock in aember on QEMU (window or --check)
+```
+
+## How it runs
+
+- Time: UTC plus the place's offset. Open-Meteo returns the offset
+  (`timezone=auto`, DST included); until then the city's standard offset.
+  No tzdata or ICU in the container.
+- Weather every 15 min, retry after 60 s; plain HTTP (the SDK's Qt has no
+  TLS backend). DNS: aember-netd's `/etc/resolv.conf`, bound read-only.
+- Settings: `/var/lib/aember-clock/settings.json` (bound from the device,
+  kept across container updates). The city is stored by name.
+- Input: linuxfb's evdev handlers. Qt's static discovery misses absolute
+  pointers without BTN_TOUCH (QEMU's usb-tablet): main.cpp finds them and
+  sets `QT_QPA_EVDEV_MOUSE_PARAMETERS=<dev>:abs`. `/dev/input` is bound.
+- Back to the clock face after 60 s without a tap; the alarm stops by
+  itself after 20 min.
+- `aember-clock [--settings F] [--offline] [--at UTC_S] [--show alarm|settings]
+  [--screenshot F.png [--size WxH] [--quit]]`.
+
+## Rules
+
+- Same Qt rules as aember-monitor: no widgets/QML/OpenGL, no moc outside
+  the tests (lambdas), drawing only in `ui.cpp` and pure; the tests render
+  every screen at 320x240 to 1920x1080 and check that every button is
+  inside the frame, apart from the others, and hit-tests to itself.
+- Paint and HitTest share `Buttons()`: never place a button in one only.
+- A test that pins down a fixed bug starts with `Regression: <the bug>`.
+- C++23, `-Werror`, clang-format (Google, 80 columns); Python black.
+- Before calling a change done: `aember-cli/run.py test` and
+  `tools/qemu-demo.sh --check` (needs `HOST_ROOT_PATH` = the aember
+  checkout's path on the Docker host, for `aember app pack`'s guestfish).
+- The case: change `cad/aember-clock.scad`, run `cad/build.py` (needs
+  `openscad`), commit the regenerated STL/GLB with it. Check the display's
+  hole pattern and panel offset against the real part before printing.

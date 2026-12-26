@@ -1,0 +1,61 @@
+/**
+ * @file clock-model.h
+ * @brief The clock's state and what taps and seconds do to it. No Qt
+ *        widgets, no network, no timers: the window feeds it, tests too.
+ */
+#pragma once
+
+#include <QPointF>
+#include <QSizeF>
+#include <QString>
+#include <optional>
+
+#include <aember-clock/alarm.h>
+#include <aember-clock/settings.h>
+#include <aember-clock/ui.h>
+#include <aember-clock/weather.h>
+
+namespace aember::clock {
+
+class ClockModel {
+ public:
+  /// Back to the clock face after this long without a tap.
+  static constexpr qint64 kIdleBackS = 60;
+
+  explicit ClockModel(Settings settings = {});
+
+  struct Effect {
+    bool repaint = false;
+    bool save_settings = false;  ///< the settings changed: write them
+    bool fetch_weather = false;  ///< the city changed: ask again
+  };
+
+  /// A tap (or click) at @p pos on a frame of @p size.
+  Effect Tap(QPointF pos, QSizeF size, qint64 utc_s);
+  Effect Apply(Action action, qint64 utc_s);
+
+  /// Once a second. Returns true when the alarm starts ringing.
+  bool Tick(qint64 utc_s);
+
+  void SetWeather(const Weather& weather);
+  void SetWeatherStatus(const QString& status);
+
+  /// UTC plus the place's offset: the weather service's (DST included)
+  /// once known, the city's standard offset before.
+  [[nodiscard]] qint64 LocalSeconds(qint64 utc_s) const;
+
+  [[nodiscard]] View view() const;
+  [[nodiscard]] const Settings& settings() const { return settings_; }
+  [[nodiscard]] bool ringing() const { return alarm_.ringing(); }
+
+ private:
+  Settings settings_;
+  Screen screen_ = Screen::kClock;
+  Alarm alarm_;
+  std::optional<Weather> weather_;
+  QString weather_status_;
+  qint64 utc_s_ = 0;
+  qint64 last_tap_s_ = 0;
+};
+
+}  // namespace aember::clock

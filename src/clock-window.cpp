@@ -1,0 +1,179 @@
+/**
+ * @file clock-window.cpp
+ * @brief Timers, network and input (see clock-window.h).
+ */
+#include <QCoreApplication>
+#include <QDateTime>
+#include <QImage>
+#include <QMouseEvent>
+#include <QNetworkReply>
+#include <QNetworkRequest>
+#include <QPainter>
+#include <QTextStream>
+#include <QTouchEvent>
+
+#include <aember-clock/clock-window.h>
+
+namespace aember::clock {
+
+namespace {
+
+constexpr int kWeatherEveryMs = 15 * 60 * 1000;
+constexpr int kWeatherRetryMs = 60 * 1000;
+constexpr int kWeatherTimeoutMs = 15 * 1000;
+/// Online: the screenshot waits this many ticks for the weather at most.
+constexpr int kScreenshotWaitTicks = 10;
+
+void Log(const QString& message) {
+  QTextStream{stdout} << "aember-clock: " << message << Qt::endl;
+}
+
+}  // namespace
+
+ClockWindow::ClockWindow(WindowOptions options)
+    : options_{std::move(options)},
+      model_{LoadSettings(options_.settings_path)} {
+  if (!options_.now) {
+    options_.now = [] { return QDateTime::currentSecsSinceEpoch(); };
+  }
+  tick_.setSingleShot(true);
+  connect(&tick_, &QTimer::timeout, this, [this] {
+    Tick();
+    ScheduleTick();
+  });
+  weather_timer_.setSingleShot(true);
+  connect(&weather_timer_, &QTimer::timeout, this, [this] { FetchWeather(); });
+
+  Log(QStringLiteral("city %1, alarm %2 %3")
+          .arg(QString::fromLatin1(Cities()[model_.settings().city].name),
+               FormatTime(model_.settings().alarm_hour,
+                          model_.settings().alarm_minute,
+                          true),
+               model_.settings().alarm_enabled ? QStringLiteral("on")
+                                               : QStringLiteral("off")));
+  if (options_.offline) {
+    model_.SetWeatherStatus(QStringLiteral("Offline"));
+  } else {
+    FetchWeather();
+  }
+  model_.Apply(options_.start, options_.now());
+  Tick();
+  ScheduleTick();
+}
+
+ClockWindow::~ClockWindow() {
+  if (reply_) {
+    reply_->disconnect(this);
+    reply_->abort();
+  }
+}
+
+void ClockWindow::ScheduleTick() {
+  // Just after the next full second, so the seconds never skip.
+  const qint64 ms = QDateTime::currentMSecsSinceEpoch() % 1000;
+  tick_.start(static_cast<int>(1000 - ms + 5));
+}
+
+void ClockWindow::Tick() {
+  ++ticks_;
+  if (model_.Tick(options_.now())) Log(QStringLiteral("alarm ringing"));
+  update();
+  const bool ready = options_.offline ||
+                     model_.view().weather_status.isEmpty() ||
+                     ticks_ >= kScreenshotWaitTicks;
+  if (!options_.screenshot.isEmpty() && !screenshot_done_ && ready) {
+    screenshot_done_ = true;
+    const QSize shot = !options_.screenshot_size.isEmpty()
+                           ? options_.screenshot_size
+                       : !size().isEmpty() ? size()
+                                           : QSize{800, 480};
+    const bool ok = Render(shot).save(options_.screenshot, "PNG");
+    Log(QStringLiteral("screenshot %1: %2")
+            .arg(options_.screenshot, ok ? "ok" : "FAILED"));
+    // Queued: the first tick runs in the constructor, before exec(), where
+    // exit() would be lost and --quit would hang.
+    if (options_.quit_after_screenshot) {
+      QTimer::singleShot(0, qApp, [ok] { QCoreApplication::exit(ok ? 0 : 1); });
+    }
+  }
+}
+
+void ClockWindow::FetchWeather() {
+  if (options_.offline) return;
+  if (reply_) {
+    reply_->disconnect(this);
+    reply_->abort();
+  }
+  const City& city = Cities()[model_.settings().city];
+  QNetworkRequest request{WeatherUrl(city.latitude, city.longitude)};
+  request.setTransferTimeout(kWeatherTimeoutMs);
+  request.setHeader(QNetworkRequest::UserAgentHeader,
+                    QStringLiteral("aember-clock"));
+  reply_ = network_.get(request);
+  QNetworkReply* reply = reply_;
+  connect(reply, &QNetworkReply::finished, this, [this, reply] {
+    reply->deleteLater();
+    const QString error = reply->error() == QNetworkReply::NoError
+                              ? QString{}
+                              : reply->errorString();
+    OnWeatherReply(error.isEmpty() ? reply->readAll() : QByteArray{}, error);
+  });
+}
+
+void ClockWindow::OnWeatherReply(const QByteArray& body, const QString& error) {
+  if (!error.isEmpty()) {
+    Log(QStringLiteral("weather: %1").arg(error));
+    model_.SetWeatherStatus(QStringLiteral("No internet: weather later"));
+    weather_timer_.start(kWeatherRetryMs);
+  } else if (auto w = ParseWeather(body)) {
+    Log(QStringLiteral("weather: %1°C, %2, %3")
+            .arg(w->temperature_c)
+            .arg(Describe(w->code), w->timezone));
+    model_.SetWeather(*w);
+    weather_timer_.start(kWeatherEveryMs);
+  } else {
+    Log(QStringLiteral("weather: unexpected answer"));
+    model_.SetWeatherStatus(QStringLiteral("Weather unavailable"));
+    weather_timer_.start(kWeatherRetryMs);
+  }
+  update();
+}
+
+void ClockWindow::Handle(const ClockModel::Effect& effect) {
+  if (effect.save_settings &&
+      !SaveSettings(options_.settings_path, model_.settings())) {
+    Log(QStringLiteral("could not save %1").arg(options_.settings_path));
+  }
+  if (effect.fetch_weather) FetchWeather();
+  if (effect.repaint) update();
+}
+
+void ClockWindow::TapAt(QPointF pos) {
+  Handle(model_.Tap(pos, QSizeF{size()}, options_.now()));
+}
+
+void ClockWindow::mousePressEvent(QMouseEvent* event) {
+  TapAt(event->position());
+  event->accept();
+}
+
+void ClockWindow::touchEvent(QTouchEvent* event) {
+  if (event->type() == QEvent::TouchBegin && !event->points().isEmpty()) {
+    TapAt(event->points().first().position());
+  }
+  event->accept();
+}
+
+QImage ClockWindow::Render(QSize size) const {
+  QImage image{size, QImage::Format_RGB32};
+  QPainter painter{&image};
+  Paint(painter, size, model_.view());
+  return image;
+}
+
+void ClockWindow::paintEvent(QPaintEvent* /*event*/) {
+  QPainter painter{this};
+  Paint(painter, size(), model_.view());
+}
+
+}  // namespace aember::clock
