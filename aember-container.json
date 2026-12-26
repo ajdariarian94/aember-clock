@@ -26,13 +26,13 @@
   "compression": "xz",
   "lxc": [
     "# The settings: /var/lib/aember-clock on the device (kept across updates of this container)",
-    "lxc.hook.pre-start = /bin/sh -c \"mkdir -p /var/lib/aember-clock\"",
     "lxc.mount.entry = /var/lib/aember-clock var/lib/aember-clock none bind,create=dir 0 0",
     "# DNS for the weather: aember-netd's resolv.conf, read-only",
     "lxc.mount.entry = /etc/resolv.conf etc/resolv.conf none bind,ro,create=file,optional 0 0",
     "# The screen's backlight (aember-pwm-backlight overlay), writable; absent elsewhere",
     "lxc.mount.entry = /sys/devices/platform/backlight sys/devices/platform/backlight none bind,create=dir,optional 0 0"
   ],
+  "host_dirs": ["/var/lib/aember-clock"],
   "files": [
     {
       "src": "{sysroot}/usr/lib/locale/locale-archive",
