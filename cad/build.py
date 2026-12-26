@@ -3,8 +3,10 @@
 
   cad/stl/front.stl, back.stl    the two shells, laid flat for printing
   cad/aember-clock.glb           the assembled clock in colour, with the
-                                 clock face on the screen (cad/screen.png),
-                                 for a 3D viewer (VS Code: glTF Tools)
+                                 clock face on the screen (cad/screen.png)
+  cad/aember-clock.gltf          the same as one text glTF, data embedded:
+                                 VS Code's glTF Tools previews .gltf only
+                                 (open it, then "glTF: Preview 3D Model")
 
 Standard library only: OpenSCAD writes ASCII STL, this script turns the
 placed parts into one glTF 2.0 binary (meters, Y up).
@@ -12,6 +14,7 @@ placed parts into one glTF 2.0 binary (meters, Y up).
 
 from __future__ import annotations
 
+import base64
 import json
 import math
 import struct
@@ -164,11 +167,28 @@ class Glb:
         self.doc.setdefault("textures", []).append({"source": 0, "sampler": 0})
         return 0
 
-    def write(self, path: Path) -> None:
+    def _padded(self) -> None:
         while len(self.bin) % 4:
             self.bin.append(0)
-        self.doc["buffers"].append({"byteLength": len(self.bin)})
-        js = json.dumps(self.doc, separators=(",", ":")).encode()
+
+    def write_gltf(self, path: Path) -> None:
+        """The same model as a .gltf, the buffer embedded as base64."""
+        self._padded()
+        data = base64.b64encode(bytes(self.bin)).decode()
+        doc = dict(self.doc)
+        doc["buffers"] = [
+            {
+                "byteLength": len(self.bin),
+                "uri": "data:application/octet-stream;base64," + data,
+            }
+        ]
+        path.write_text(json.dumps(doc, separators=(",", ":")) + "\n")
+
+    def write(self, path: Path) -> None:
+        self._padded()
+        doc = dict(self.doc)
+        doc["buffers"] = [{"byteLength": len(self.bin)}]
+        js = json.dumps(doc, separators=(",", ":")).encode()
         js += b" " * (-len(js) % 4)
         total = 12 + 8 + len(js) + 8 + len(self.bin)
         out = struct.pack("<III", 0x46546C67, 2, total)
@@ -212,7 +232,8 @@ def main() -> int:
         quad = [to_gltf(corners[i], center) for i in (0, 1, 2, 0, 2, 3)]
         glb.mesh("screen", quad, mat, [uv[i] for i in (0, 1, 2, 0, 2, 3)])
     glb.write(CAD / "aember-clock.glb")
-    print("cad/aember-clock.glb")
+    glb.write_gltf(CAD / "aember-clock.gltf")
+    print("cad/aember-clock.glb, cad/aember-clock.gltf")
     return 0
 
 

@@ -23,7 +23,7 @@ include/aember-clock/clock-window.h  QRasterWindow: timers, network, mouse/touch
 include/aember-clock/platform.h      linuxfb or offscreen; evdev scan for absolute pointers
 src/main.cpp                         flags, platform, input, fonts
 tests/test_clock.cpp                 Qt Test
-cad/aember-clock.scad, cad/build.py  the case → cad/stl/*.stl, cad/aember-clock.glb
+cad/aember-clock.scad, cad/build.py  the case → cad/stl/*.stl, cad/aember-clock.gltf/.glb
 tools/qemu-demo.sh, tools/qmp.py     the clock in aember on QEMU (window or --check)
 ```
 
@@ -57,5 +57,6 @@ tools/qemu-demo.sh, tools/qmp.py     the clock in aember on QEMU (window or --ch
   `tools/qemu-demo.sh --check` (needs `HOST_ROOT_PATH` = the aember
   checkout's path on the Docker host, for `aember app pack`'s guestfish).
 - The case: change `cad/aember-clock.scad`, run `cad/build.py` (needs
-  `openscad`), commit the regenerated STL/GLB with it. Check the display's
-  hole pattern and panel offset against the real part before printing.
+  `openscad`), commit the regenerated STL/glTF/GLB with it (glTF Tools
+  previews only the .gltf). Check the display's hole pattern and panel
+  offset against the real part before printing.

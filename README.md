@@ -29,7 +29,7 @@ aember all -a aarch64-poky-linux     # build, pack → build/aember-out/
 aember demo                          # in aember on QEMU (x64): click the window
 aember demo -a aarch64-poky-linux    # the same on aarch64
 aember demo --check [-a ARCH]        # headless: boots, clicks "Alarm", checks
-aember cad                           # the case: cad/stl/*.stl, cad/aember-clock.glb
+aember cad                           # the case: cad/stl/*.stl, cad/aember-clock.gltf/.glb
 aember --help
 ```
 
@@ -41,7 +41,10 @@ On a PC: `build/configure/.../aember-clock --offline --screenshot out.png --quit
 
 `cad/aember-clock.scad` (OpenSCAD, parametric) → `cad/build.py` writes
 `cad/stl/front.stl`, `cad/stl/back.stl` (print them) and
-`cad/aember-clock.glb` (the assembled clock in colour, with the clock face
-on the screen: open it in VS Code with the glTF Tools extension).
+`cad/aember-clock.gltf` (the assembled clock in colour, with the clock face
+on the screen). In VS Code: open it, then **glTF: Preview 3D Model**
+(Alt+G, from the glTF Tools extension the dev container installs).
+`cad/aember-clock.glb` is the same model as one binary file, for other
+viewers.
 
 Details: [AGENTS.md](AGENTS.md).

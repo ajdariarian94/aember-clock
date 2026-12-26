@@ -1,4 +1,5 @@
 {
-  // cad/aember-clock.glb (the assembled clock, in colour) and cad/stl/*.stl
+  // cad/aember-clock.gltf (the assembled clock: glTF: Preview 3D Model) and
+  // cad/stl/*.stl
   "recommendations": ["cesium.gltf-vscode", "mtsmfm.vscode-stl-viewer"]
 }
