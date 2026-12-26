@@ -24,15 +24,16 @@ In the dev container (`.devcontainer/`, aember's image; it mounts the
 whole workspace, so the sibling `aember` checkout and its SDKs are used):
 
 ```bash
-aember-cli/run.py test                          # unit tests (x64 SDK)
-aember-cli/run.py all -a aarch64-poky-linux     # build, pack → build/aember-out/
-tools/qemu-demo.sh                              # in aember on QEMU (x64): click the window
-tools/qemu-demo.sh -a aarch64-poky-linux        # the same on aarch64
-tools/qemu-demo.sh --check [-a ARCH]            # headless: boots, clicks "Alarm", checks
+aember test                          # unit tests (x64 SDK)
+aember all -a aarch64-poky-linux     # build, pack → build/aember-out/
+aember demo                          # in aember on QEMU (x64): click the window
+aember demo -a aarch64-poky-linux    # the same on aarch64
+aember demo --check [-a ARCH]        # headless: boots, clicks "Alarm", checks
+aember cad                           # the case: cad/stl/*.stl, cad/aember-clock.glb
+aember --help
 ```
 
-The CLI here is `aember-cli/run.py` (aember's own `aember` command is only
-installed in aember's dev container).
+`aember` is `aember-cli/run.py` (the dev container links it, like aember's).
 
 On a PC: `build/configure/.../aember-clock --offline --screenshot out.png --quit`.
 

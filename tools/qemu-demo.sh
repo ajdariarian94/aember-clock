@@ -40,11 +40,10 @@ OVERLAY="$AEMBER/resources/$ARCH/rootfs"
 WORK="$CLOCK/build/qemu"
 export PATH=/venv/bin:$PATH:/usr/sbin
 export AEMBER_RESOURCES_DIR="${AEMBER_RESOURCES_DIR:-$AEMBER/build/aember-resources}"
-# aember's CLI: installed in its dev container, else through its launcher.
+# aember's own CLI, through its launcher (`aember` here is this repo's CLI).
 # aember app pack runs guestfish in a sibling container: HOST_ROOT_PATH must
-# be the aember checkout's path on the Docker host (aember's dev container
-# sets it).
-if type -P aember >/dev/null; then AE=(aember); else AE=(/venv/bin/python "$AEMBER/aember-cli/run.py"); fi
+# be the aember checkout's path on the Docker host (the dev container sets it).
+AE=(/venv/bin/python "$AEMBER/aember-cli/run.py")
 
 [ -d "$OVERLAY/etc/aember" ] || {
   echo "no aember checkout at $AEMBER (overlay $OVERLAY missing)" >&2

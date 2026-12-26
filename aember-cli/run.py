@@ -1,9 +1,15 @@
 #!/usr/bin/env python3
-"""The repository's `aember` CLI (sdk, build, pack, install, test, all):
-the shared one from the aember-build-helper submodule, told what this
-repository is. `aember-cli/run.py --help`."""
+"""The repository's `aember` CLI: the shared one from the aember-build-helper
+submodule (sdk, build, pack, install, test, mutate, all), told what this
+repository is, plus two of its own:
+
+  aember demo [--check] [-a ARCH]   the clock in aember on QEMU (tools/qemu-demo.sh)
+  aember cad                        the case: STL + GLB from cad/aember-clock.scad
+
+The dev container links it as `aember` (tools/dev-init.sh)."""
 
 import os
+import subprocess
 import sys
 from pathlib import Path
 
@@ -21,5 +27,15 @@ NAME = "aember-clock"
 RESOURCES_VERSION = "0.1.17"
 TESTS = "sdk"  # built with the x64 SDK, run through its loader: needs its libraries
 
+# This repository's own commands: name → the program it runs.
+EXTRA = {
+    "demo": [str(ROOT / "tools" / "qemu-demo.sh")],
+    "cad": [sys.executable, str(ROOT / "cad" / "build.py")],
+}
+
 if __name__ == "__main__":
+    if len(sys.argv) > 1 and sys.argv[1] in EXTRA:
+        sys.exit(subprocess.call(EXTRA[sys.argv[1]] + sys.argv[2:]))
+    if len(sys.argv) > 1 and sys.argv[1] in ("-h", "--help"):
+        print(__doc__)
     sys.exit(main(Project(NAME, RESOURCES_VERSION, tests=TESTS, root=ROOT)))
