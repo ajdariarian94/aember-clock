@@ -51,6 +51,9 @@ ClockWindow::ClockWindow(WindowOptions options)
                           true),
                model_.settings().alarm_enabled ? QStringLiteral("on")
                                                : QStringLiteral("off")));
+  Log(backlight_.available()
+          ? QStringLiteral("backlight %1").arg(backlight_.device())
+          : QStringLiteral("no backlight in sysfs: brightness is fixed"));
   if (options_.offline) {
     model_.SetWeatherStatus(QStringLiteral("Offline"));
   } else {
@@ -77,6 +80,8 @@ void ClockWindow::ScheduleTick() {
 void ClockWindow::Tick() {
   ++ticks_;
   if (model_.Tick(options_.now())) Log(QStringLiteral("alarm ringing"));
+  backlight_.Set(model_.BacklightPercentAt(options_.now()));
+  UpdateSound();
   update();
   const bool ready = options_.offline ||
                      model_.view().weather_status.isEmpty() ||
@@ -150,6 +155,18 @@ void ClockWindow::Handle(const ClockModel::Effect& effect) {
 
 void ClockWindow::TapAt(QPointF pos) {
   Handle(model_.Tap(pos, QSizeF{size()}, options_.now()));
+  // Light up at once (a tap at night), not at the next tick; Snooze and
+  // Stop silence it at once too.
+  backlight_.Set(model_.BacklightPercentAt(options_.now()));
+  UpdateSound();
+}
+
+void ClockWindow::UpdateSound() {
+  if (model_.ringing() && !sound_.playing()) {
+    sound_.Start();
+  } else if (!model_.ringing() && sound_.playing()) {
+    sound_.Stop();
+  }
 }
 
 void ClockWindow::mousePressEvent(QMouseEvent* event) {

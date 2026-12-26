@@ -71,24 +71,26 @@ without the mod the screen has only its own buttons (no night dimming).
 | DS3231 VCC / GND / SDA / SCL | 3.3 V (pin 1) / GND (pin 9) / GPIO 2 (pin 3) / GPIO 3 (pin 5) |
 | Power | the micro-USB "PWR" port, through the case floor |
 
-## What aember still needs for these parts
+## What aember has for these parts
 
-The board runs aember's aarch64 build in principle, but nothing here is
-tested on it yet. Per part (aember-resources kernel config,
-`meta-aember/recipes/kernel/files/`):
+Prepared on local branches (aember-resources `feature/kernel-features`,
+aember `feature/rpi-zero-2-w`), built, not yet tried on the board:
 
-| Part | In aember today | Missing |
-|---|---|---|
-| Pi Zero 2 W boot | aarch64 build, Pi 4's SD-card boot path | its device tree (`bcm2837-rpi-zero-2-w.dtb`), a board profile, `config.txt` |
-| USB (touch) | `CONFIG_USB_HID` | the Zero's USB controller driver (dwc2, host mode) |
-| HDMI | `CONFIG_DRM_VC4` (the Pi 4's HDMI console works) | check on the Zero 2 W |
-| Wi-Fi | brcmfmac driver, `wifi` package | the CYW43436 firmware (it ships only the Pi 4's BCM43455) |
-| Bluetooth (phone tethering) | nothing | kernel Bluetooth (`CONFIG_BT` is off), hci_uart/BCM, bnep, BlueZ, the chip's firmware |
-| Sound | nothing (`CONFIG_SOUND` off) | ALSA, the Pi's I2S driver, max98357a codec + overlay |
-| Backlight PWM | nothing | pwm-bcm2835 + overlay, a brightness setting in the clock |
-| RTC | nothing | I2C (i2c-bcm2835) and the DS3231 driver |
+| Part | How |
+|---|---|
+| Pi Zero 2 W boot | the same SD image as the Pi 4: `config.txt` `[pi02]` loads `bcm2837-rpi-zero-2-w.dtb`; its firmware (bootcode.bin, start.elf, fixup.dat) pinned |
+| USB touch | kernel modules `dwc2` (host) + `hid-multitouch` |
+| HDMI | VC4, as on the Pi 4 |
+| Wi-Fi | `brcmfmac` + the Zero's CYW43436/43430b0 firmware in the `wifi` package |
+| Bluetooth | modules `bluetooth`, `hci_uart`, `bnep`; `bluetooth` package (bluetoothd with PAN, firmware), driven over D-Bus |
+| Sound | modules for I2S + MAX98357A, overlay `aember-max98357a` (card `aember-speaker`), `sound` package; the clock plays without libasound |
+| Backlight | `pwm-bcm2835` + `pwm_bl`, overlay `aember-pwm-backlight` (GPIO 13); the clock's brightness and night dimming |
+| RTC | `i2c-bcm2835` + `rtc-ds1307`, overlay `aember-ds3231` |
 
-All of it is aember-resources kernel and package work (a Yocto rebuild),
-tracked in aember's open items under "aember-clock". The clock app itself
-already runs on the screen size (it draws for any resolution; tests cover
-320x240 to 1920x1080) and takes USB touch input.
+Image for the clock (after aember-resources v0.1.18 is released):
+
+```bash
+aember app pack --architecture aarch64-poky-linux --board rpi-zero2w-clock
+aember rpi image --overlay aember-max98357a --overlay aember-pwm-backlight --overlay aember-ds3231
+aember rpi flash --device /dev/sdX
+```

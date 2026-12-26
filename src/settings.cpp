@@ -52,6 +52,7 @@ Settings Normalized(Settings s) {
   s.alarm_hour = std::clamp(s.alarm_hour, 0, 23);
   s.alarm_minute = std::clamp(s.alarm_minute, 0, 59);
   s.snooze_minutes = std::clamp(s.snooze_minutes, 1, 30);
+  s.brightness = std::clamp((s.brightness + 5) / 10 * 10, 10, 100);
   return s;
 }
 
@@ -64,6 +65,8 @@ QByteArray ToJson(const Settings& s) {
   o[QLatin1String("alarm_hour")] = s.alarm_hour;
   o[QLatin1String("alarm_minute")] = s.alarm_minute;
   o[QLatin1String("snooze_minutes")] = s.snooze_minutes;
+  o[QLatin1String("brightness")] = s.brightness;
+  o[QLatin1String("night_dim")] = s.night_dim;
   return QJsonDocument{o}.toJson(QJsonDocument::Indented);
 }
 
@@ -85,6 +88,8 @@ std::optional<Settings> SettingsFromJson(const QByteArray& json) {
   s.alarm_hour = Int(o, "alarm_hour", s.alarm_hour);
   s.alarm_minute = Int(o, "alarm_minute", s.alarm_minute);
   s.snooze_minutes = Int(o, "snooze_minutes", s.snooze_minutes);
+  s.brightness = Int(o, "brightness", s.brightness);
+  s.night_dim = Bool(o, "night_dim", s.night_dim);
   return Normalized(s);
 }
 

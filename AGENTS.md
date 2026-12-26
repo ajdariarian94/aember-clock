@@ -21,6 +21,8 @@ include/aember-clock/ui.h            View, Buttons()/HitTest()/Paint(): the scre
 include/aember-clock/clock-model.h   ClockModel: taps and ticks → state + effects (pure)
 include/aember-clock/clock-window.h  QRasterWindow: timers, network, mouse/touch
 include/aember-clock/platform.h      linuxfb or offscreen; evdev scan for absolute pointers
+include/aember-clock/backlight.h     BacklightPercent (night dimming, pure) + sysfs writer
+include/aember-clock/alarm-sound.h   AlarmPcm (the beeps, pure) + raw-ALSA player thread
 src/main.cpp                         flags, platform, input, fonts
 tests/test_clock.cpp                 Qt Test
 cad/aember-clock.scad, cad/build.py  the case → cad/stl/*.stl, cad/aember-clock.gltf/.glb
@@ -41,6 +43,15 @@ tools/qemu-demo.sh, tools/qmp.py     the clock in aember on QEMU (window or --ch
   sets `QT_QPA_EVDEV_MOUSE_PARAMETERS=<dev>:abs`. `/dev/input` is bound.
 - Back to the clock face after 60 s without a tap; the alarm stops by
   itself after 20 min.
+- Backlight: `/sys/class/backlight/<first>/` (the aember-pwm-backlight
+  overlay's pwm-backlight; its device dir is bound read-write into the
+  container, optional). Settings brightness 10-100 %, night dimming
+  (22:00 until the alarm or 07:00) to 5 %; a tap or the alarm lights it
+  up. No backlight (QEMU, PC): logged, nothing written.
+- Sound: the ALSA card named `aember-speaker` (aember-max98357a overlay),
+  played through the kernel interface directly (`<sound/asound.h>`
+  ioctls: the SDK has no libasound), 48 kHz S16 stereo, on a thread while
+  ringing. No card: silent. Not yet heard on real hardware.
 - `aember-clock [--settings F] [--offline] [--at UTC_S] [--show alarm|settings]
   [--screenshot F.png [--size WxH] [--quit]]`.
 

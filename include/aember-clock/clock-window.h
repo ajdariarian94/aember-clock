@@ -12,6 +12,8 @@
 #include <QTimer>
 #include <functional>
 
+#include <aember-clock/alarm-sound.h>
+#include <aember-clock/backlight.h>
 #include <aember-clock/clock-model.h>
 
 class QNetworkReply;
@@ -56,9 +58,12 @@ class ClockWindow : public QRasterWindow {
   void FetchWeather();
   void ScheduleTick();
   void TapAt(QPointF pos);
+  void UpdateSound();
 
   WindowOptions options_;
   ClockModel model_;
+  Backlight backlight_;
+  AlarmSound sound_;
   QTimer tick_;
   QTimer weather_timer_;
   QNetworkAccessManager network_;

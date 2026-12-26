@@ -28,6 +28,8 @@ struct Settings {
   int alarm_hour = 7;  ///< 0-23
   int alarm_minute = 0;
   int snooze_minutes = 9;
+  int brightness = 100;   ///< backlight in percent, 10-100 in steps of 10
+  bool night_dim = true;  ///< dim from 22:00 until the alarm (or 07:00)
 
   bool operator==(const Settings&) const = default;
 };

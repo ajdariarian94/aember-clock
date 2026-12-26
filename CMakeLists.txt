@@ -14,12 +14,16 @@ find_package(Qt6 REQUIRED COMPONENTS Core Gui Network)
 
 add_compile_options(-Wall -Wextra -Wpedantic -Werror)
 
+find_package(Threads REQUIRED)
+
 add_library(aember-clock-lib STATIC src/weather.cpp src/settings.cpp
+                                    src/backlight.cpp src/alarm-sound.cpp
                                     src/alarm.cpp src/ui.cpp
                                     src/clock-model.cpp src/clock-window.cpp
                                     src/platform.cpp)
 target_include_directories(aember-clock-lib PUBLIC include)
-target_link_libraries(aember-clock-lib PUBLIC Qt6::Core Qt6::Gui Qt6::Network)
+target_link_libraries(aember-clock-lib PUBLIC Qt6::Core Qt6::Gui Qt6::Network
+                                             Threads::Threads)
 
 add_executable(aember-clock src/main.cpp)
 target_link_libraries(aember-clock PRIVATE aember-clock-lib)

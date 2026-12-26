@@ -6,9 +6,12 @@
 #include <QTemporaryDir>
 #include <QTest>
 #include <QTimer>
+#include <cstdlib>
 #include <set>
 
+#include <aember-clock/alarm-sound.h>
 #include <aember-clock/alarm.h>
+#include <aember-clock/backlight.h>
 #include <aember-clock/clock-model.h>
 #include <aember-clock/clock-window.h>
 #include <aember-clock/platform.h>
@@ -491,6 +494,110 @@ class ClockTest : public QObject {
         &guard, &QTimer::timeout, [] { QCoreApplication::exit(7); });
     guard.start(5000);
     QCOMPARE(QCoreApplication::exec(), 0);
+  }
+
+  void backlightDimsAtNightUntilTheAlarm() {
+    Settings s;
+    s.brightness = 80;
+    s.alarm_enabled = true;
+    s.alarm_hour = 6;
+    s.alarm_minute = 30;
+    QCOMPARE(BacklightPercent(s, 12 * 60, false, false), 80);
+    QCOMPARE(BacklightPercent(s, 22 * 60, false, false), kNightPercent);
+    QCOMPARE(BacklightPercent(s, 3 * 60, false, false), kNightPercent);
+    QCOMPARE(BacklightPercent(s, 6 * 60 + 29, false, false), kNightPercent);
+    QCOMPARE(BacklightPercent(s, 6 * 60 + 30, false, false), 80);
+    // Ringing or just tapped: full setting; night_dim off: never dimmed.
+    QCOMPARE(BacklightPercent(s, 3 * 60, true, false), 80);
+    QCOMPARE(BacklightPercent(s, 3 * 60, false, true), 80);
+    s.night_dim = false;
+    QCOMPARE(BacklightPercent(s, 3 * 60, false, false), 80);
+    // No alarm: the night ends at 07:00. An alarm after 22:00: only the
+    // stretch in between is night.
+    s.night_dim = true;
+    s.alarm_enabled = false;
+    QCOMPARE(BacklightPercent(s, 6 * 60 + 59, false, false), kNightPercent);
+    QCOMPARE(BacklightPercent(s, 7 * 60, false, false), 80);
+    s.alarm_enabled = true;
+    s.alarm_hour = 23;
+    s.alarm_minute = 0;
+    QCOMPARE(BacklightPercent(s, 22 * 60 + 30, false, false), kNightPercent);
+    QCOMPARE(BacklightPercent(s, 23 * 60 + 30, false, false), 80);
+  }
+
+  void backlightWritesTheLevelToSysfs() {
+    QTemporaryDir tmp;
+    QVERIFY(QDir{tmp.path()}.mkpath("backlight"));
+    const QString dev = tmp.path() + "/backlight";
+    QFile max{dev + "/max_brightness"};
+    QVERIFY(max.open(QIODevice::WriteOnly));
+    max.write("255\n");
+    max.close();
+    Backlight light{tmp.path()};
+    QVERIFY(light.available());
+    light.Set(50);
+    QFile b{dev + "/brightness"};
+    QVERIFY(b.open(QIODevice::ReadOnly));
+    QCOMPARE(b.readAll(), QByteArray("128"));
+    b.close();
+    light.Set(0);  // never fully off: the screen stays readable
+    QVERIFY(b.open(QIODevice::ReadOnly));
+    QCOMPARE(b.readAll(), QByteArray("1"));
+    QVERIFY(!Backlight{tmp.path() + "/none"}.available());
+  }
+
+  void brightnessSettingsRoundTripAndClamp() {
+    Settings s;
+    s.brightness = 40;
+    s.night_dim = false;
+    QCOMPARE(SettingsFromJson(ToJson(s)).value(), s);
+    const auto odd = SettingsFromJson(R"({"brightness": 3})");
+    QCOMPARE(odd->brightness, 10);
+    QCOMPARE(SettingsFromJson(R"({"brightness": 1000})")->brightness, 100);
+    QCOMPARE(SettingsFromJson(R"({"brightness": 44})")->brightness, 40);
+    ClockModel model{s};
+    model.Apply(Action::kBrightnessUp, 0);
+    QCOMPARE(model.settings().brightness, 50);
+    for (int i = 0; i < 20; ++i) model.Apply(Action::kBrightnessDown, 0);
+    QCOMPARE(model.settings().brightness, 10);
+    QVERIFY(model.Apply(Action::kNightDimToggle, 0).save_settings);
+    QVERIFY(model.settings().night_dim);
+  }
+
+  void alarmSoundBeepsThenPausesAndGetsLouder() {
+    const auto first = AlarmPcm(0, kPatternFrames);
+    QCOMPARE(first.size(), std::size_t(kPatternFrames) * kSoundChannels);
+    const auto peak = [&](const std::vector<std::int16_t>& pcm,
+                          int from,
+                          int to) {
+      int m = 0;
+      for (int i = from; i < to; ++i) {
+        m = std::max(m, std::abs(int(pcm[std::size_t(i) * kSoundChannels])));
+      }
+      return m;
+    };
+    const int beep = kSoundRate * 150 / 1000;
+    QVERIFY(peak(first, 0, beep) > 1000);              // a beep
+    QCOMPARE(peak(first, beep + 10, beep + 4000), 0);  // the gap
+    QCOMPARE(peak(first, kPatternFrames - 20000, kPatternFrames), 0);  // pause
+    // Both channels the same; louder after the ramp; never clipping.
+    QCOMPARE(first[100], first[101]);
+    const auto later = AlarmPcm(std::int64_t(kRampS) * kSoundRate, beep);
+    QVERIFY(peak(later, 0, beep) > peak(first, 0, beep) * 3);
+    QVERIFY(peak(later, 0, beep) < 32767);
+    // Continuous across chunks: frame n is the same however it is cut.
+    QCOMPARE(AlarmPcm(1000, 10)[0], AlarmPcm(0, 1010)[2000]);
+  }
+
+  void noSoundCardNoSound() {
+    QTemporaryDir tmp;
+    QVERIFY(FindPcm("aember-speaker", tmp.path().toStdString()).empty());
+    QVERIFY(FindPcm("aember-speaker", "/nonexistent").empty());
+    AlarmSound sound;
+    sound.Start();  // no card in the test environment: nothing to play
+    QVERIFY(!sound.playing() || FindPcm() != "");
+    sound.Stop();
+    QVERIFY(!sound.playing());
   }
 };
 

@@ -114,11 +114,15 @@ std::vector<Button> AlarmButtons(const View& v, QSizeF s) {
 }
 
 /// Row @p i of the settings screen.
+constexpr int kSettingsRows = 4;
+
 QRectF SettingsRow(QSizeF s, int i) {
   const double m = Margin(s);
-  const double h = s.height() * 0.18;
   const double top = m + s.height() * 0.15 + m * 1.5;
-  return {m, top + i * (h + m), s.width() - 2 * m, h};
+  // The rows share what is left above a small footer.
+  const double h =
+      (s.height() * 0.9 - top - (kSettingsRows - 1) * m * 0.6) / kSettingsRows;
+  return {m, top + i * (h + m * 0.6), s.width() - 2 * m, h};
 }
 
 std::vector<Button> SettingsButtons(const View& v, QSizeF s) {
@@ -142,6 +146,25 @@ std::vector<Button> SettingsButtons(const View& v, QSizeF s) {
        v.settings.use_24h ? QStringLiteral("24-hour")
                           : QStringLiteral("12-hour"),
        false});
+  const QRectF light = SettingsRow(s, 2);
+  const double step = light.height() * 1.2;
+  b.push_back({{light.left() + label, light.top(), step, light.height()},
+               Action::kBrightnessDown,
+               QStringLiteral("-"),
+               false});
+  b.push_back({{light.right() - step, light.top(), step, light.height()},
+               Action::kBrightnessUp,
+               QStringLiteral("+"),
+               false});
+  const QRectF night = SettingsRow(s, 3);
+  b.push_back({{night.left() + label,
+                night.top(),
+                night.width() - label,
+                night.height()},
+               Action::kNightDimToggle,
+               v.settings.night_dim ? QStringLiteral("Dim at night")
+                                    : QStringLiteral("Always bright"),
+               v.settings.night_dim});
   return b;
 }
 
@@ -582,6 +605,14 @@ void PaintSettings(QPainter& p, QSizeF s, const View& v) {
   p.drawText(QRectF{fmt.left(), fmt.top(), label, fmt.height()},
              Qt::AlignLeft | Qt::AlignVCenter,
              QStringLiteral("Clock"));
+  const QRectF light = SettingsRow(s, 2);
+  const QRectF night = SettingsRow(s, 3);
+  p.drawText(QRectF{light.left(), light.top(), label, light.height()},
+             Qt::AlignLeft | Qt::AlignVCenter,
+             QStringLiteral("Brightness"));
+  p.drawText(QRectF{night.left(), night.top(), label, night.height()},
+             Qt::AlignLeft | Qt::AlignVCenter,
+             QStringLiteral("Night"));
   const double arrow = city.height() * 1.2;
   p.setPen(kText);
   p.setFont(Font(s, 0.07, true));
@@ -591,6 +622,13 @@ void PaintSettings(QPainter& p, QSizeF s, const View& v) {
                     city.height()},
              Qt::AlignCenter,
              QString::fromLatin1(Cities()[v.settings.city].name));
+  const double step = light.height() * 1.2;
+  p.drawText(QRectF{light.left() + label + step,
+                    light.top(),
+                    light.width() - label - 2 * step,
+                    light.height()},
+             Qt::AlignCenter,
+             QStringLiteral("%1 %").arg(v.settings.brightness));
 
   const double m = Margin(s);
   p.setPen(kDim);
@@ -599,12 +637,9 @@ void PaintSettings(QPainter& p, QSizeF s, const View& v) {
                      ? v.weather->timezone
                      : QStringLiteral("time zone from the weather service");
   p.drawText(
-      QRectF{m,
-             fmt.bottom() + m,
-             s.width() - 2 * m,
-             s.height() - fmt.bottom() - 2 * m},
-      Qt::AlignLeft | Qt::AlignBottom | Qt::TextWordWrap,
-      QStringLiteral("%1\naember-clock · weather by Open-Meteo.com").arg(zone));
+      QRectF{m, night.bottom(), s.width() - 2 * m, s.height() - night.bottom()},
+      Qt::AlignLeft | Qt::AlignVCenter,
+      QStringLiteral("%1 · weather by Open-Meteo.com").arg(zone));
 }
 
 void PaintRinging(QPainter& p, QSizeF s, const View& v) {

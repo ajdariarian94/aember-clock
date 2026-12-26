@@ -33,6 +33,9 @@ enum class Action {
   kFormatToggle,
   kCityPrev,
   kCityNext,
+  kBrightnessDown,
+  kBrightnessUp,
+  kNightDimToggle,
   kSnooze,
   kStop,
 };

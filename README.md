@@ -70,10 +70,13 @@ needs Bluetooth in aember's kernel and BlueZ: not there yet.
 
 ## Status
 
-Works: the app (clock, weather, alarm, settings), its unit tests, the
-case model, and the clock inside aember on QEMU (x64, aarch64), clickable.
-Still to do (aember's open items list): Zero 2 W board support, the
-display/touch/sound/RTC drivers, the alarm sound, HTTPS for the weather,
-Wi-Fi setup and dimming, a test print against the real screen.
+Works: the app (clock, weather, alarm, settings with brightness and night
+dimming), its unit tests, the case model, and the clock inside aember on
+QEMU (x64, aarch64), clickable. Prepared, not yet tried on the board: the
+alarm sound and the backlight (they need the speaker and the screen's PWM
+mod), and aember's Zero 2 W support (aember-resources branch
+`feature/kernel-features`, aember branch `feature/rpi-zero-2-w`, board
+profile `rpi-zero2w-clock`). Still to do: HTTPS for the weather, a Wi-Fi
+setup screen, a test print against the real screen.
 
 Details: [AGENTS.md](AGENTS.md).

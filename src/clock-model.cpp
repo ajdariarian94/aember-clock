@@ -2,6 +2,9 @@
  * @file clock-model.cpp
  * @brief Taps and ticks (see clock-model.h).
  */
+#include <algorithm>
+
+#include <aember-clock/backlight.h>
 #include <aember-clock/clock-model.h>
 
 namespace aember::clock {
@@ -67,6 +70,18 @@ ClockModel::Effect ClockModel::Apply(Action action, qint64 utc_s) {
       settings_.use_24h = !settings_.use_24h;
       changed();
       break;
+    case Action::kBrightnessDown:
+    case Action::kBrightnessUp:
+      settings_.brightness = std::clamp(
+          settings_.brightness + (action == Action::kBrightnessUp ? 10 : -10),
+          10,
+          100);
+      changed();
+      break;
+    case Action::kNightDimToggle:
+      settings_.night_dim = !settings_.night_dim;
+      changed();
+      break;
     case Action::kCityPrev:
     case Action::kCityNext:
       settings_.city =
@@ -115,6 +130,13 @@ View ClockModel::view() const {
   v.ringing = alarm_.ringing();
   v.snoozed_until = alarm_.snoozed_until();
   return v;
+}
+
+int ClockModel::BacklightPercentAt(qint64 utc_s) const {
+  return BacklightPercent(settings_,
+                          MinuteOfDay(LocalSeconds(utc_s)),
+                          alarm_.ringing(),
+                          utc_s - last_tap_s_ <= kWakeS);
 }
 
 }  // namespace aember::clock

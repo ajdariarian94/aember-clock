@@ -47,6 +47,8 @@ class ClockModel {
   [[nodiscard]] View view() const;
   [[nodiscard]] const Settings& settings() const { return settings_; }
   [[nodiscard]] bool ringing() const { return alarm_.ringing(); }
+  /// The backlight now, in percent (BacklightPercent).
+  [[nodiscard]] int BacklightPercentAt(qint64 utc_s) const;
 
  private:
   Settings settings_;
