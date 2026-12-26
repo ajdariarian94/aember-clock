@@ -108,6 +108,8 @@ class ClockTest : public QObject {
     QVERIFY(url.contains(QStringLiteral("latitude=49.4521")));
     QVERIFY(url.contains(QStringLiteral("temperature_2m,weather_code,is_day")));
     QVERIFY(url.contains(QStringLiteral("timezone=auto")));
+    QVERIFY(WeatherUrl(1, 2, true).toString().startsWith(
+        QStringLiteral("https://api.open-meteo.com/v1/forecast?")));
   }
 
   void SkyCodes() {

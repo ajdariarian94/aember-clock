@@ -36,7 +36,11 @@ struct Weather {
 /// The forecast request for @p latitude / @p longitude: current
 /// temperature and code, today's high and low, the local UTC offset.
 /// Plain HTTP: the SDK's Qt has no TLS backend (an open item).
-QUrl WeatherUrl(double latitude, double longitude);
+QUrl WeatherUrl(double latitude, double longitude, bool https = false);
+
+/// Whether Qt can do HTTPS here: its SDK built with OpenSSL, the TLS
+/// plugin and libssl in the container. Otherwise the weather is plain HTTP.
+bool TlsAvailable();
 
 /// Parses Open-Meteo's answer. Missing optional fields keep their
 /// defaults; no "current" temperature or code: nullopt. Never throws.

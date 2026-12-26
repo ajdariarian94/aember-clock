@@ -34,8 +34,10 @@ tools/qemu-demo.sh, tools/qmp.py     the clock in aember on QEMU (window or --ch
 - Time: UTC plus the place's offset. Open-Meteo returns the offset
   (`timezone=auto`, DST included); until then the city's standard offset.
   No tzdata or ICU in the container.
-- Weather every 15 min, retry after 60 s; plain HTTP (the SDK's Qt has no
-  TLS backend). DNS: aember-netd's `/etc/resolv.conf`, bound read-only.
+- Weather every 15 min, retry after 60 s; HTTPS when Qt has a TLS backend
+  (`TlsAvailable()`: aember-resources from v0.1.18 builds Qt with OpenSSL;
+  the plugin, libssl/libcrypto and the CA bundle are installed only if the
+  SDK has them), plain HTTP otherwise. DNS: aember-netd's `/etc/resolv.conf`, bound read-only.
 - Settings: `/var/lib/aember-clock/settings.json` (bound from the device,
   kept across container updates). The city is stored by name.
 - Input: linuxfb's evdev handlers. Qt's static discovery misses absolute
