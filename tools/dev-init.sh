@@ -14,5 +14,7 @@ if [ -S /var/run/docker.sock ] && ! docker info >/dev/null 2>&1; then
   name=$(getent group "$gid" | cut -d: -f1)
   if [ -z "$name" ]; then name=hostdocker; sudo groupadd -g "$gid" "$name"; fi
   sudo usermod -aG "$name" dev
-  echo "dev-init: added dev to group $name (gid $gid); new terminals can use docker"
+  # usermod only reaches new login sessions; an ACL works in open terminals
+  # too (aember's init.sh does the same).
+  sudo setfacl -m u:dev:rw /var/run/docker.sock 2>/dev/null || true
 fi

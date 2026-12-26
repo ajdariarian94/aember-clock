@@ -49,6 +49,14 @@ AE=(/venv/bin/python "$AEMBER/aember-cli/run.py")
   echo "no aember checkout at $AEMBER (overlay $OVERLAY missing)" >&2
   exit 2
 }
+if ! docker info >/dev/null 2>&1; then
+  # A terminal opened before dev-init.sh added the docker group.
+  sudo -n setfacl -m "u:$(id -un):rw" /var/run/docker.sock 2>/dev/null || true
+  docker info >/dev/null 2>&1 || {
+    echo "no access to /var/run/docker.sock (aember app pack needs docker)" >&2
+    exit 2
+  }
+fi
 [ -n "${HOST_ROOT_PATH:-}" ] || {
   echo "HOST_ROOT_PATH is not set (the aember checkout's path on the Docker host)" >&2
   exit 2
