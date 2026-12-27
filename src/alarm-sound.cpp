@@ -12,6 +12,7 @@
 #include <unistd.h>
 
 #include <aember-clock/alarm-sound.h>
+#include <aember-clock/ioctl.h>
 
 namespace aember::clock {
 
@@ -53,7 +54,7 @@ std::string FindPcm(const std::string& card_name, const std::string& dev_dir) {
     const int fd = ::open(e.path().c_str(), O_RDONLY | O_CLOEXEC);
     if (fd < 0) continue;
     snd_ctl_card_info info{};
-    const bool ok = ::ioctl(fd, SNDRV_CTL_IOCTL_CARD_INFO, &info) == 0;
+    const bool ok = Ioctl(fd, SNDRV_CTL_IOCTL_CARD_INFO, &info) == 0;
     ::close(fd);
     const auto* id = reinterpret_cast<const char*>(info.id);
     const auto* longname = reinterpret_cast<const char*>(info.name);
@@ -120,8 +121,8 @@ void AlarmSound::Run(const std::string& pcm) {
   const int fd = ::open(pcm.c_str(), O_WRONLY | O_CLOEXEC);
   if (fd < 0) return;
   snd_pcm_hw_params hw = HwParams();
-  if (::ioctl(fd, SNDRV_PCM_IOCTL_HW_PARAMS, &hw) != 0 ||
-      ::ioctl(fd, SNDRV_PCM_IOCTL_PREPARE) != 0) {
+  if (Ioctl(fd, SNDRV_PCM_IOCTL_HW_PARAMS, &hw) != 0 ||
+      Ioctl(fd, SNDRV_PCM_IOCTL_PREPARE) != 0) {
     ::close(fd);
     return;
   }
@@ -132,13 +133,13 @@ void AlarmSound::Run(const std::string& pcm) {
     snd_xferi x{};
     x.buf = pcm_data.data();
     x.frames = kChunk;
-    if (::ioctl(fd, SNDRV_PCM_IOCTL_WRITEI_FRAMES, &x) != 0) {
-      if (errno == EPIPE && ::ioctl(fd, SNDRV_PCM_IOCTL_PREPARE) == 0) continue;
+    if (Ioctl(fd, SNDRV_PCM_IOCTL_WRITEI_FRAMES, &x) != 0) {
+      if (errno == EPIPE && Ioctl(fd, SNDRV_PCM_IOCTL_PREPARE) == 0) continue;
       break;  // the card went away
     }
     offset += kChunk;
   }
-  ::ioctl(fd, SNDRV_PCM_IOCTL_DROP);
+  Ioctl(fd, SNDRV_PCM_IOCTL_DROP);
   ::close(fd);
 }
 
