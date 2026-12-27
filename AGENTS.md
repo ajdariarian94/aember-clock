@@ -25,8 +25,10 @@ include/aember-clock/backlight.h     BacklightPercent (night dimming, pure) + sy
 include/aember-clock/alarm-sound.h   AlarmPcm (the beeps, pure) + raw-ALSA player thread
 include/aember-clock/wifi.h          scan results/join commands (pure) + wpa_supplicant client
 include/aember-clock/fleet.h         aember-auth status (claim code) parser + socket query
+include/aember-clock/bluetooth.h     BlueZ objects → phones (pure) + libdbus client (pair, PAN)
 src/main.cpp                         flags, platform, input, fonts
 tests/test_clock.cpp                 Qt Test
+tests/fake-bluez.h                   a fake bluetoothd (D-Bus peer server) for BluezClient
 cad/aember-clock.scad, cad/build.py  the case → cad/stl/*.stl, cad/aember-clock.gltf/.glb
 tools/qemu-demo.sh, tools/qmp.py     the clock in aember on QEMU (window or --check)
 tools/fleet-demo.sh                  fleet server (Docker) + clock with auth/agent in QEMU: claim, push
@@ -58,6 +60,17 @@ tools/fleet-demo.sh                  fleet server (Docker) + clock with auth/age
   bound in, optional; asked every 10 s, every 2 s on that screen): the
   claim code while the device waits (`aember-fleet claim <code>`), then
   "Claimed" with its device id. No aember-auth: "Not set up".
+- Bluetooth (Settings → Internet → Phone): bluetoothd over the D-Bus
+  system bus (`/run/dbus`, bound in, optional; libdbus, used under the
+  AFL-2.1: the SDK's Qt has no QtDBus). Scan (BR/EDR), tap a phone: Pair
+  with the clock's agent (DisplayYesNo: the six digits on both screens,
+  Same/Different), Trusted, then `Network1.Connect("nap")`: bnep0, which
+  aember-netd takes an address on (the board's network.json). The phone
+  needs Bluetooth tethering on. The phone is saved (`phone` in the
+  settings) and reconnected every 30 s while its internet is gone;
+  Forget unpairs it. BluezClient runs on its own thread (pending calls,
+  the agent's replies) and hands out snapshots each tick. No bus or no
+  adapter (QEMU, PC): "Bluetooth is not available".
 - Back to the clock face after 60 s without a tap; the alarm stops by
   itself after 20 min.
 - Backlight: `/sys/class/backlight/<first>/` (the aember-pwm-backlight
@@ -69,7 +82,7 @@ tools/fleet-demo.sh                  fleet server (Docker) + clock with auth/age
   played through the kernel interface directly (`<sound/asound.h>`
   ioctls: the SDK has no libasound), 48 kHz S16 stereo, on a thread while
   ringing. No card: silent. Not yet heard on real hardware.
-- `aember-clock [--settings F] [--offline] [--at UTC_S] [--show alarm|settings|fleet]
+- `aember-clock [--settings F] [--offline] [--at UTC_S] [--show alarm|settings|fleet|bluetooth]
   [--screenshot F.png [--size WxH] [--quit]]`.
 
 ## Rules

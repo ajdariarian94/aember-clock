@@ -105,7 +105,7 @@ up() {
   local mode=()
   [ "${1:-}" = --headless ] && mode=(--headless)
   say "booting the clock; Settings -> Fleet shows its claim code. Then:"
-  say "  $0 admin login        (user admin, password admin)"
+  say "  https://localhost:$port in a browser, or $0 admin login  (user admin, password admin)"
   say "  $0 admin claim <code> --group $group"
   say "  $0 push 0.2.0"
   python3 "$here/aember-cli/run.py" qemu "${mode[@]}" \

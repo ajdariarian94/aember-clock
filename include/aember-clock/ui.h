@@ -13,6 +13,7 @@
 #include <optional>
 #include <vector>
 
+#include <aember-clock/bluetooth.h>
 #include <aember-clock/fleet.h>
 #include <aember-clock/settings.h>
 #include <aember-clock/weather.h>
@@ -20,7 +21,15 @@
 
 namespace aember::clock {
 
-enum class Screen { kClock, kAlarm, kSettings, kWifi, kWifiPassword, kFleet };
+enum class Screen {
+  kClock,
+  kAlarm,
+  kSettings,
+  kWifi,
+  kWifiPassword,
+  kFleet,
+  kBluetooth,
+};
 
 enum class Action {
   kNone,
@@ -48,7 +57,13 @@ enum class Action {
   kKeyShift,    ///< capitals for one letter
   kKeySymbols,  ///< letters <-> symbols
   kWifiJoin,
-  kOpenFleet,  ///< the claim code and the fleet's answer
+  kOpenFleet,      ///< the claim code and the fleet's answer
+  kOpenBluetooth,  ///< the phones (scans when no phone is saved)
+  kBtScan,         ///< scan on/off
+  kBtPick,         ///< Button::arg: the index in View::bt.devices
+  kBtConfirm,      ///< the passkey is the same on the phone
+  kBtReject,
+  kBtForget,  ///< the saved phone
 };
 
 /// The on-screen keyboard's layers.
@@ -72,6 +87,7 @@ struct View {
   Keys keys = Keys::kLower;
 
   FleetStatus fleet;
+  BtState bt;
 };
 
 struct Button {
@@ -95,6 +111,8 @@ std::optional<Button> HitButton(const View& view, QSizeF size, QPointF pos);
 
 /// Networks the list screen shows (the rest don't fit).
 inline constexpr int kWifiRows = 4;
+/// Bluetooth devices the list shows.
+inline constexpr int kBtRows = 4;
 
 /// "07:05" or "7:05 AM".
 QString FormatTime(int hour, int minute, bool use_24h);

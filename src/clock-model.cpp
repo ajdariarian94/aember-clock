@@ -47,14 +47,48 @@ ClockModel::Effect ClockModel::Apply(Action action, qint64 utc_s, int arg) {
       break;
     case Action::kBack:
       // The Wi-Fi screens go back one step; the others to the clock.
+      if (screen_ == Screen::kBluetooth && bt_.scanning) e.bt_scan = false;
       screen_ = screen_ == Screen::kWifiPassword ? Screen::kWifi
-                : screen_ == Screen::kWifi || screen_ == Screen::kFleet
+                : screen_ == Screen::kWifi || screen_ == Screen::kFleet ||
+                        screen_ == Screen::kBluetooth
                     ? Screen::kSettings
                     : Screen::kClock;
       password_.clear();
       break;
     case Action::kOpenFleet:
       screen_ = Screen::kFleet;
+      break;
+    case Action::kOpenBluetooth:
+      screen_ = Screen::kBluetooth;
+      // A saved phone reconnects by itself: scan only to find a new one.
+      if (settings_.phone.isEmpty() && bt_.available) e.bt_scan = true;
+      break;
+    case Action::kBtScan:
+      e.bt_scan = !bt_.scanning;
+      break;
+    case Action::kBtPick: {
+      if (arg < 0 || arg >= static_cast<int>(bt_.devices.size())) return e;
+      const BtDevice& d = bt_.devices[static_cast<size_t>(arg)];
+      if (d.online) return e;
+      if (d.paired) {
+        e.bt_connect = d.address;
+      } else {
+        e.bt_pair = d.path;
+      }
+      if (bt_.scanning) e.bt_scan = false;
+      break;
+    }
+    case Action::kBtConfirm:
+    case Action::kBtReject:
+      if (!bt_.passkey) return e;
+      e.bt_confirm = action == Action::kBtConfirm;
+      bt_.passkey.reset();
+      break;
+    case Action::kBtForget:
+      if (settings_.phone.isEmpty()) return e;
+      e.bt_forget = settings_.phone;
+      settings_.phone.clear();
+      changed();
       break;
     case Action::kOpenWifi:
     case Action::kWifiRescan:
@@ -202,6 +236,16 @@ void ClockModel::SetFleet(const FleetStatus& status) {
   fleet_ = status;
 }
 
+bool ClockModel::SetBluetooth(const BtState& state) {
+  bt_ = state;
+  if (state.network.isEmpty() ||
+      state.network.compare(settings_.phone, Qt::CaseInsensitive) == 0) {
+    return false;
+  }
+  settings_.phone = state.network.toUpper();
+  return true;
+}
+
 View ClockModel::view() const {
   View v;
   v.screen = screen_;
@@ -217,6 +261,7 @@ View ClockModel::view() const {
   v.password = password_;
   v.keys = keys_;
   v.fleet = fleet_;
+  v.bt = bt_;
   v.snoozed_until = alarm_.snoozed_until();
   return v;
 }

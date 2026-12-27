@@ -30,6 +30,7 @@ struct Settings {
   int snooze_minutes = 9;
   int brightness = 100;   ///< backlight in percent, 10-100 in steps of 10
   bool night_dim = true;  ///< dim from 22:00 until the alarm (or 07:00)
+  QString phone;  ///< Bluetooth address of the phone sharing its internet
 
   bool operator==(const Settings&) const = default;
 };

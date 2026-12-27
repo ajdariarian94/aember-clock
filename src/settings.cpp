@@ -7,6 +7,7 @@
 #include <QFileInfo>
 #include <QJsonDocument>
 #include <QJsonObject>
+#include <QRegularExpression>
 #include <QSaveFile>
 #include <algorithm>
 #include <array>
@@ -53,6 +54,10 @@ Settings Normalized(Settings s) {
   s.alarm_minute = std::clamp(s.alarm_minute, 0, 59);
   s.snooze_minutes = std::clamp(s.snooze_minutes, 1, 30);
   s.brightness = std::clamp((s.brightness + 5) / 10 * 10, 10, 100);
+  static const QRegularExpression address{
+      QStringLiteral("^([0-9A-F]{2}:){5}[0-9A-F]{2}$")};
+  s.phone = s.phone.toUpper();
+  if (!address.match(s.phone).hasMatch()) s.phone.clear();
   return s;
 }
 
@@ -67,6 +72,7 @@ QByteArray ToJson(const Settings& s) {
   o[QLatin1String("snooze_minutes")] = s.snooze_minutes;
   o[QLatin1String("brightness")] = s.brightness;
   o[QLatin1String("night_dim")] = s.night_dim;
+  if (!s.phone.isEmpty()) o[QLatin1String("phone")] = s.phone;
   return QJsonDocument{o}.toJson(QJsonDocument::Indented);
 }
 
@@ -90,6 +96,7 @@ std::optional<Settings> SettingsFromJson(const QByteArray& json) {
   s.snooze_minutes = Int(o, "snooze_minutes", s.snooze_minutes);
   s.brightness = Int(o, "brightness", s.brightness);
   s.night_dim = Bool(o, "night_dim", s.night_dim);
+  s.phone = o.value(QLatin1String("phone")).toString();
   return Normalized(s);
 }
 

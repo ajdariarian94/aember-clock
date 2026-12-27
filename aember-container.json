@@ -34,9 +34,11 @@
     "# wpa_supplicant's control socket (aember's wifi package): the Wi-Fi setup screen",
     "lxc.mount.entry = /run/wpa_supplicant run/wpa_supplicant none bind,create=dir,optional 0 0",
     "# aember-auth's socket (the fleet: claim code, claimed or not), optional",
-    "lxc.mount.entry = /run/aember-auth run/aember-auth none bind,create=dir,optional 0 0"
+    "lxc.mount.entry = /run/aember-auth run/aember-auth none bind,create=dir,optional 0 0",
+    "# The D-Bus system bus (aember's bluetooth package): pairing with a phone, its internet",
+    "lxc.mount.entry = /run/dbus run/dbus none bind,create=dir,optional 0 0"
   ],
-  "host_dirs": ["/var/lib/aember-clock", "/run/wpa_supplicant", "/run/aember-auth"],
+  "host_dirs": ["/var/lib/aember-clock", "/run/wpa_supplicant", "/run/aember-auth", "/run/dbus"],
   "files": [
     {
       "src": "{sysroot}/usr/lib/locale/locale-archive",

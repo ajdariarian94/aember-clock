@@ -15,12 +15,17 @@ find_package(Qt6 REQUIRED COMPONENTS Core Gui Network)
 add_compile_options(-Wall -Wextra -Wpedantic -Werror)
 
 find_package(Threads REQUIRED)
+# Bluetooth: libdbus to bluetoothd (AFL-2.1 OR GPL-2.0-or-later: used under
+# the AFL).
+find_package(PkgConfig REQUIRED)
+pkg_check_modules(DBUS REQUIRED IMPORTED_TARGET dbus-1)
 
 add_library(aember-clock-lib STATIC src/weather.cpp src/settings.cpp
                                     src/backlight.cpp src/alarm-sound.cpp
                                     src/alarm.cpp src/ui.cpp
                                     src/clock-model.cpp src/clock-window.cpp
-                                    src/platform.cpp src/wifi.cpp src/fleet.cpp)
+                                    src/platform.cpp src/wifi.cpp src/fleet.cpp
+                                    src/bluetooth.cpp)
 target_include_directories(aember-clock-lib PUBLIC include)
 # The version the Fleet screen shows; $AEMBER_CLOCK_VERSION overrides it
 # (tools/fleet-demo.sh push: a visibly newer release).
@@ -31,7 +36,7 @@ endif()
 target_compile_definitions(aember-clock-lib
                            PRIVATE AEMBER_CLOCK_VERSION="${AEMBER_CLOCK_VERSION}")
 target_link_libraries(aember-clock-lib PUBLIC Qt6::Core Qt6::Gui Qt6::Network
-                                             Threads::Threads)
+                                             Threads::Threads PkgConfig::DBUS)
 
 add_executable(aember-clock src/main.cpp)
 target_link_libraries(aember-clock PRIVATE aember-clock-lib)

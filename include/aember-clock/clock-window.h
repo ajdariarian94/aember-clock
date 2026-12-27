@@ -11,6 +11,7 @@
 #include <QString>
 #include <QTimer>
 #include <functional>
+#include <memory>
 
 #include <aember-clock/alarm-sound.h>
 #include <aember-clock/backlight.h>
@@ -31,6 +32,9 @@ struct WindowOptions {
   Action start = Action::kNone;
   /// aember-auth's socket (bound in when the board has aember-auth).
   QString fleet_socket = QStringLiteral("/run/aember-auth/auth.sock");
+  /// The D-Bus system bus bluetoothd is on (bound in); empty: no Bluetooth.
+  QString bluetooth_bus =
+      QStringLiteral("unix:path=/run/dbus/system_bus_socket");
   /// The current UTC time in seconds; tests replace it.
   std::function<qint64()> now;
 };
@@ -65,6 +69,7 @@ class ClockWindow : public QRasterWindow {
   void ScanWifi();
   void JoinWifi(const WifiNetwork& network);
   void CheckWifi();
+  void UpdateBluetooth();
 
   WindowOptions options_;
   ClockModel model_;
@@ -75,6 +80,7 @@ class ClockWindow : public QRasterWindow {
   QNetworkAccessManager network_;
   QPointer<QNetworkReply> reply_;
   WpaClient wpa_;
+  std::unique_ptr<BluezClient> bluez_;  ///< null: no Bluetooth
   int wifi_check_ticks_ = 0;  ///< check STATUS for this many more ticks
   QString joining_;           ///< the network a join waits for
   bool screenshot_done_ = false;

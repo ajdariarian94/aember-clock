@@ -165,12 +165,19 @@ std::vector<Button> SettingsButtons(const View& v, QSizeF s) {
                v.settings.night_dim ? QStringLiteral("Dim at night")
                                     : QStringLiteral("Always bright"),
                v.settings.night_dim});
-  const QRectF wifi = SettingsRow(s, 4);
+  // Internet: Wi-Fi or a phone's over Bluetooth, side by side.
+  const QRectF net = SettingsRow(s, 4);
+  const double gap = Margin(s) * 0.5;
+  const double half = (net.width() - label - gap) / 2;
   b.push_back(
-      {{wifi.left() + label, wifi.top(), wifi.width() - label, wifi.height()},
+      {{net.left() + label, net.top(), half, net.height()},
        Action::kOpenWifi,
-       v.wifi_connected.isEmpty() ? QStringLiteral("Set up") : v.wifi_connected,
-       false});
+       v.wifi_connected.isEmpty() ? QStringLiteral("Wi-Fi") : v.wifi_connected,
+       !v.wifi_connected.isEmpty()});
+  b.push_back({{net.left() + label + half + gap, net.top(), half, net.height()},
+               Action::kOpenBluetooth,
+               BtSummary(v.bt),
+               !v.bt.network.isEmpty()});
   const QRectF fleet = SettingsRow(s, 5);
   b.push_back({{fleet.left() + label,
                 fleet.top(),
@@ -178,6 +185,55 @@ std::vector<Button> SettingsButtons(const View& v, QSizeF s) {
                 fleet.height()},
                Action::kOpenFleet,
                FleetSummary(v.fleet),
+               false});
+  return b;
+}
+
+// Bluetooth: the phones (kBtRows), Scan or Forget at the bottom; while a
+// passkey waits, only Same and Different.
+QRectF BtRow(QSizeF s, int i) {
+  const double m = Margin(s);
+  const double top = m + s.height() * 0.15 + m;
+  const double bottom = s.height() - m - s.height() * 0.15 - m;
+  const double h = (bottom - top - (kBtRows - 1) * m * 0.5) / kBtRows;
+  return {m, top + i * (h + m * 0.5), s.width() - 2 * m, h};
+}
+
+QString BtLabel(const BtDevice& d) {
+  if (d.online) return QStringLiteral("%1  · internet").arg(d.name);
+  if (d.paired) return QStringLiteral("%1  · paired").arg(d.name);
+  return d.name;
+}
+
+std::vector<Button> BtButtons(const View& v, QSizeF s) {
+  const double m = Margin(s);
+  const double h = s.height() * 0.17;
+  if (v.bt.passkey) {
+    const double w = (s.width() - 3 * m) / 2;
+    const double y = s.height() - m - h;
+    return {
+        {{m, y, w, h}, Action::kBtReject, QStringLiteral("Different"), false},
+        {{2 * m + w, y, w, h},
+         Action::kBtConfirm,
+         QStringLiteral("Same"),
+         true}};
+  }
+  std::vector<Button> b{
+      {BackRect(s), Action::kBack, QStringLiteral("Back"), false}};
+  if (!v.bt.available) return b;
+  const int n = std::min(kBtRows, static_cast<int>(v.bt.devices.size()));
+  for (int i = 0; i < n; ++i) {
+    const BtDevice& d = v.bt.devices[static_cast<size_t>(i)];
+    b.push_back({BtRow(s, i), Action::kBtPick, BtLabel(d), d.online, i});
+  }
+  const double bh = s.height() * 0.15;
+  const double w = std::max(s.width() * 0.3, bh * 2.5);
+  const bool saved = !v.settings.phone.isEmpty();
+  b.push_back({{s.width() - m - w, s.height() - m - bh, w, bh},
+               saved ? Action::kBtForget : Action::kBtScan,
+               saved           ? QStringLiteral("Forget")
+               : v.bt.scanning ? QStringLiteral("Stop")
+                               : QStringLiteral("Scan"),
                false});
   return b;
 }
@@ -749,10 +805,10 @@ void PaintSettings(QPainter& p, QSizeF s, const View& v) {
   p.drawText(QRectF{night.left(), night.top(), label, night.height()},
              Qt::AlignLeft | Qt::AlignVCenter,
              QStringLiteral("Night"));
-  const QRectF wifi = SettingsRow(s, 4);
-  p.drawText(QRectF{wifi.left(), wifi.top(), label, wifi.height()},
+  const QRectF net = SettingsRow(s, 4);
+  p.drawText(QRectF{net.left(), net.top(), label, net.height()},
              Qt::AlignLeft | Qt::AlignVCenter,
-             QStringLiteral("Wi-Fi"));
+             QStringLiteral("Internet"));
   const QRectF fleet = SettingsRow(s, 5);
   p.drawText(QRectF{fleet.left(), fleet.top(), label, fleet.height()},
              Qt::AlignLeft | Qt::AlignVCenter,
@@ -796,6 +852,56 @@ void PaintWifi(QPainter& p, QSizeF s, const View& v) {
   QString status = v.wifi_status;
   if (status.isEmpty() && v.wifi_networks.empty()) {
     status = QStringLiteral("No networks found");
+  }
+  p.drawText(QRectF{m, s.height() - m - h, s.width() * 0.6, h},
+             Qt::AlignLeft | Qt::AlignVCenter,
+             p.fontMetrics().elidedText(
+                 status, Qt::ElideRight, static_cast<int>(s.width() * 0.6)));
+}
+
+// Bluetooth: the list and a status line, or the passkey to compare.
+void PaintBluetooth(QPainter& p, QSizeF s, const View& v) {
+  const double m = Margin(s);
+  const double w = s.width() - 2 * m;
+  if (v.bt.passkey) {
+    Title(p, s, QStringLiteral("Pair"));
+    const double top = m + s.height() * 0.15 + m;
+    p.setPen(kAccent);
+    p.setFont(Font(s, 0.22, true));
+    p.drawText(QRectF{m, top, w, s.height() * 0.3},
+               Qt::AlignCenter,
+               PasskeyText(*v.bt.passkey));
+    p.setPen(kText);
+    p.setFont(Font(s, 0.055));
+    const QString ask = QStringLiteral("Does %1 show the same number?")
+                            .arg(v.bt.passkey_device);
+    p.drawText(
+        QRectF{m, top + s.height() * 0.32, w, s.height() * 0.1},
+        Qt::AlignCenter,
+        p.fontMetrics().elidedText(ask, Qt::ElideMiddle, static_cast<int>(w)));
+    return;
+  }
+  Title(p, s, QStringLiteral("Phone"));
+  p.setFont(Font(s, 0.05));
+  p.setPen(kDim);
+  if (!v.bt.available) {
+    p.drawText(QRectF{m, 0, w, s.height()},
+               Qt::AlignCenter,
+               QStringLiteral("Bluetooth is not available"));
+    return;
+  }
+  if (v.bt.devices.empty()) {
+    const QRectF r = BtRow(s, 0).united(BtRow(s, kBtRows - 1));
+    p.drawText(r,
+               Qt::AlignCenter | Qt::TextWordWrap,
+               QStringLiteral("Open Bluetooth on the phone and switch on "
+                              "Bluetooth tethering (sharing its internet)"));
+  }
+  const double h = s.height() * 0.15;
+  QString status = v.bt.status;
+  if (status.isEmpty()) {
+    status = v.bt.scanning ? QStringLiteral("Scanning")
+                           : QStringLiteral("Tap a phone to use its internet");
   }
   p.drawText(QRectF{m, s.height() - m - h, s.width() * 0.6, h},
              Qt::AlignLeft | Qt::AlignVCenter,
@@ -908,6 +1014,8 @@ std::vector<Button> Buttons(const View& v, QSizeF s) {
       return KeyboardButtons(v, s);
     case Screen::kFleet:
       return FleetButtons(s);
+    case Screen::kBluetooth:
+      return BtButtons(v, s);
   }
   return {};
 }
@@ -961,6 +1069,9 @@ void Paint(QPainter& p, QSize size, const View& v) {
         break;
       case Screen::kFleet:
         PaintFleet(p, s, v);
+        break;
+      case Screen::kBluetooth:
+        PaintBluetooth(p, s, v);
         break;
     }
   }

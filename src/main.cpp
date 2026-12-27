@@ -22,7 +22,7 @@ namespace {
 
 constexpr std::string_view kUsage =
     "usage: aember-clock [--settings FILE] [--offline] [--at UTC_SECONDS]\n"
-    "                    [--show alarm|settings|fleet]\n"
+    "                    [--show alarm|settings|fleet|bluetooth]\n"
     "                    [--screenshot FILE.png [--size WxH] [--quit]]\n";
 
 /// The running program's path (empty if unknown).
@@ -62,12 +62,15 @@ int main(int argc, char** argv) {
         options.start = aember::clock::Action::kOpenSettings;
       } else if (screen == "fleet") {
         options.start = aember::clock::Action::kOpenFleet;
+      } else if (screen == "bluetooth") {
+        options.start = aember::clock::Action::kOpenBluetooth;
       } else {
         QTextStream{stderr} << kUsage.data();
         return 2;
       }
     } else if (arg == "--screenshot" && i + 1 < argc) {
       options.screenshot = QString::fromLocal8Bit(argv[++i]);
+      options.bluetooth_bus.clear();  // a frame of this clock, not the host's
     } else if (arg == "--size" && i + 1 < argc) {
       const QList<QByteArray> wh = QByteArray{argv[++i]}.split('x');
       const int w = wh.size() == 2 ? wh[0].toInt() : 0;
