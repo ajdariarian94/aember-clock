@@ -7,7 +7,13 @@
 #include <QTest>
 #include <QTimer>
 #include <cstdlib>
+#include <cstring>
 #include <set>
+#include <thread>
+
+#include <sys/socket.h>
+#include <sys/un.h>
+#include <unistd.h>
 
 #include <aember-clock/alarm-sound.h>
 #include <aember-clock/alarm.h>
@@ -18,8 +24,33 @@
 #include <aember-clock/settings.h>
 #include <aember-clock/ui.h>
 #include <aember-clock/weather.h>
+#include <aember-clock/wifi.h>
 
 using namespace aember::clock;
+
+namespace {
+
+// What wpa_supplicant prints for SCAN_RESULTS (tabs between the fields).
+const QString kScan = QStringLiteral(
+    "bssid / frequency / signal level / flags / ssid\n"
+    "aa:aa:aa:aa:aa:01\t2412\t-71\t[WPA2-PSK-CCMP][ESS]\tHome\n"
+    "aa:aa:aa:aa:aa:02\t5180\t-48\t[WPA2-PSK-CCMP][ESS]\tHome\n"
+    "aa:aa:aa:aa:aa:03\t2437\t-60\t[ESS]\tCafe Free\n"
+    "aa:aa:aa:aa:aa:04\t2462\t-80\t[WPA2-PSK-CCMP][ESS]\t\n"
+    "aa:aa:aa:aa:aa:05\t2412\t-66\t[SAE][ESS]\tM\\xc3\\xbcller WLAN\n"
+    "aa:aa:aa:aa:aa:06\t2412\t-90\t[WPA2-PSK-CCMP][ESS]\tNeighbour with a very "
+    "long network name\n");
+
+View WifiView() {
+  View v;
+  v.wifi_networks = ParseScanResults(kScan);
+  v.wifi_connected = QStringLiteral("Home");
+  v.wifi_selected = 0;
+  v.password = QStringLiteral("secret");
+  return v;
+}
+
+}  // namespace
 
 namespace {
 
@@ -319,10 +350,13 @@ class ClockTest : public QObject {
 
   void EveryButtonIsInsideTheFrameAndApart() {
     for (const QSize& size : kSizes) {
-      for (Screen screen :
-           {Screen::kClock, Screen::kAlarm, Screen::kSettings}) {
+      for (Screen screen : {Screen::kClock,
+                            Screen::kAlarm,
+                            Screen::kSettings,
+                            Screen::kWifi,
+                            Screen::kWifiPassword}) {
         for (bool ringing : {false, true}) {
-          View v;
+          View v = WifiView();
           v.screen = screen;
           v.ringing = ringing;
           const auto b = Buttons(v, QSizeF{size});
@@ -352,9 +386,12 @@ class ClockTest : public QObject {
 
   void PaintsEveryScreenAtEverySize() {
     for (const QSize& size : kSizes) {
-      for (Screen screen :
-           {Screen::kClock, Screen::kAlarm, Screen::kSettings}) {
-        View v;
+      for (Screen screen : {Screen::kClock,
+                            Screen::kAlarm,
+                            Screen::kSettings,
+                            Screen::kWifi,
+                            Screen::kWifiPassword}) {
+        View v = WifiView();
         v.screen = screen;
         v.local_s = LocalAt(7, 42, 13);
         v.settings = AlarmAt(6, 30);
@@ -587,6 +624,147 @@ class ClockTest : public QObject {
     QVERIFY(peak(later, 0, beep) < 32767);
     // Continuous across chunks: frame n is the same however it is cut.
     QCOMPARE(AlarmPcm(1000, 10)[0], AlarmPcm(0, 1010)[2000]);
+  }
+
+  // ----- Wi-Fi -------------------------------------------------------------
+
+  void ParsesScanResults() {
+    const auto n = ParseScanResults(kScan);
+    QCOMPARE(n.size(), std::size_t{4});  // one Home, no hidden network
+    QCOMPARE(n[0].ssid, QStringLiteral("Home"));
+    QCOMPARE(n[0].signal_dbm, -48);  // the stronger of the two
+    QCOMPARE(n[1].ssid, QStringLiteral("Cafe Free"));
+    QVERIFY(!n[1].secured);
+    QCOMPARE(n[2].ssid, QString::fromUtf8("M\xc3\xbcller WLAN"));
+    QVERIFY(n[2].secured);  // SAE
+    QVERIFY(ParseScanResults(QStringLiteral("FAIL\n")).empty());
+    QVERIFY(ParseScanResults({}).empty());
+  }
+
+  void JoinCommandsQuoteAndCheck() {
+    const WifiNetwork home{QStringLiteral("Home"), -50, true};
+    const QStringList c = JoinCommands(home, QStringLiteral("pa\"ss word"));
+    QCOMPARE(c.first(), QStringLiteral("SET_NETWORK {id} ssid 486f6d65"));
+    QVERIFY(c.contains(QStringLiteral("SET_NETWORK {id} psk \"pa\"ss word\"")));
+    QCOMPARE(c.last(), QStringLiteral("SAVE_CONFIG"));
+    QVERIFY(JoinCommands(home, QStringLiteral("short")).isEmpty());
+    QVERIFY(JoinCommands(home, QString(64, QLatin1Char('x'))).isEmpty());
+    QVERIFY(JoinCommands(home, QStringLiteral("new\nline12")).isEmpty());
+    const QStringList open =
+        JoinCommands({QStringLiteral("Cafe"), -60, false}, {});
+    QVERIFY(open.contains(QStringLiteral("SET_NETWORK {id} key_mgmt NONE")));
+  }
+
+  void ConnectedSsidOnlyWhenCompleted() {
+    QCOMPARE(ConnectedSsid(
+                 QStringLiteral("bssid=x\nssid=Home\nwpa_state=COMPLETED\n")),
+             std::optional<QString>{QStringLiteral("Home")});
+    QVERIFY(
+        !ConnectedSsid(QStringLiteral("ssid=Home\nwpa_state=ASSOCIATING\n")));
+    QVERIFY(!ConnectedSsid(QStringLiteral("wpa_state=DISCONNECTED\n")));
+  }
+
+  void TypingAPasswordAndJoining() {
+    ClockModel m;
+    QVERIFY(m.Apply(Action::kOpenWifi, 0).wifi_scan);
+    QCOMPARE(m.view().screen, Screen::kWifi);
+    m.SetWifiNetworks(ParseScanResults(kScan));
+    // An open network joins at once.
+    const auto open = m.Apply(Action::kWifiPick, 0, 1);
+    QVERIFY(open.wifi_join &&
+            open.wifi_join->ssid == QStringLiteral("Cafe Free"));
+    // A secured one asks for the password.
+    QVERIFY(!m.Apply(Action::kWifiPick, 0, 0).wifi_join);
+    QCOMPARE(m.view().screen, Screen::kWifiPassword);
+    m.Apply(Action::kKeyShift, 0);
+    m.Apply(Action::kKey, 0, 'S');
+    QCOMPARE(m.view().keys, Keys::kLower);  // one capital only
+    for (char ch : QByteArray{"ecret1!"}) m.Apply(Action::kKey, 0, ch);
+    m.Apply(Action::kKey, 0, 'x');
+    m.Apply(Action::kKeyBackspace, 0);
+    QCOMPARE(m.view().password, QStringLiteral("Secret1!"));
+    const auto join = m.Apply(Action::kWifiJoin, 0);
+    QVERIFY(join.wifi_join && join.wifi_join->ssid == QStringLiteral("Home"));
+    m.WifiJoined(QStringLiteral("Connecting to Home"));
+    QCOMPARE(m.view().screen, Screen::kWifi);
+    QVERIFY(m.view().password.isEmpty());
+    // Too short: no join, a hint.
+    m.Apply(Action::kWifiPick, 0, 0);
+    m.Apply(Action::kKey, 0, 'a');
+    QVERIFY(!m.Apply(Action::kWifiJoin, 0).wifi_join);
+    // Back: password -> list -> settings; out-of-range picks do nothing.
+    m.Apply(Action::kBack, 0);
+    QCOMPARE(m.view().screen, Screen::kWifi);
+    QVERIFY(!m.Apply(Action::kWifiPick, 0, 99).repaint);
+    m.Apply(Action::kBack, 0);
+    QCOMPARE(m.view().screen, Screen::kSettings);
+  }
+
+  void TappingKeysTypesThem() {
+    ClockModel m;
+    m.Apply(Action::kOpenWifi, 0);
+    m.SetWifiNetworks(ParseScanResults(kScan));
+    m.Apply(Action::kWifiPick, 0, 0);
+    const QSizeF size{800, 480};
+    for (const Button& b : Buttons(m.view(), size)) {
+      if (b.action == Action::kKey && b.label == QStringLiteral("q")) {
+        m.Tap(b.rect.center(), size, 0);
+      }
+    }
+    QCOMPARE(m.view().password, QStringLiteral("q"));
+  }
+
+  // A fake wpa_supplicant: answers each request from a script.
+  void WpaClientJoinsThroughTheSocket() {
+    QTemporaryDir tmp;
+    const QByteArray path = tmp.filePath(QStringLiteral("wlan0")).toLocal8Bit();
+    const int server = ::socket(AF_UNIX, SOCK_DGRAM | SOCK_CLOEXEC, 0);
+    sockaddr_un addr{};
+    addr.sun_family = AF_UNIX;
+    std::memcpy(addr.sun_path, path.constData(), path.size());
+    QCOMPARE(::bind(server, reinterpret_cast<sockaddr*>(&addr), sizeof(addr)),
+             0);
+    QStringList seen;
+    std::thread fake{[&] {
+      for (int i = 0; i < 7; ++i) {
+        char buf[512];
+        sockaddr_un from{};
+        socklen_t len = sizeof(from);
+        const auto n = ::recvfrom(server,
+                                  buf,
+                                  sizeof(buf),
+                                  0,
+                                  reinterpret_cast<sockaddr*>(&from),
+                                  &len);
+        if (n <= 0) return;
+        const QString req = QString::fromUtf8(buf, n);
+        seen << req;
+        const QByteArray reply =
+            req == QLatin1String("ADD_NETWORK") ? "3\n" : "OK\n";
+        ::sendto(server,
+                 reply.constData(),
+                 reply.size(),
+                 0,
+                 reinterpret_cast<sockaddr*>(&from),
+                 len);
+      }
+    }};
+    WpaClient client{QString::fromLocal8Bit(path)};
+    const QString error = client.Join({QStringLiteral("Home"), -50, true},
+                                      QStringLiteral("password1"));
+    fake.join();
+    ::close(server);
+    QVERIFY2(error.isEmpty(), qPrintable(error));
+    QCOMPARE(seen.size(), 7);
+    QCOMPARE(seen[0], QStringLiteral("ADD_NETWORK"));
+    QCOMPARE(seen[1], QStringLiteral("SET_NETWORK 3 ssid 486f6d65"));
+    QCOMPARE(seen.last(), QStringLiteral("SAVE_CONFIG"));
+    // No wpa_supplicant: no answer, no hang.
+    WpaClient none{tmp.filePath(QStringLiteral("missing"))};
+    QVERIFY(!none.Request(QStringLiteral("PING"), 100));
+    QCOMPARE(none.Join({QStringLiteral("Home"), -50, true},
+                       QStringLiteral("password1")),
+             QStringLiteral("Wi-Fi is not available"));
   }
 
   void noSoundCardNoSound() {

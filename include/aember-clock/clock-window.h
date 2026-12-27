@@ -15,6 +15,7 @@
 #include <aember-clock/alarm-sound.h>
 #include <aember-clock/backlight.h>
 #include <aember-clock/clock-model.h>
+#include <aember-clock/wifi.h>
 
 class QNetworkReply;
 
@@ -59,6 +60,9 @@ class ClockWindow : public QRasterWindow {
   void ScheduleTick();
   void TapAt(QPointF pos);
   void UpdateSound();
+  void ScanWifi();
+  void JoinWifi(const WifiNetwork& network);
+  void CheckWifi();
 
   WindowOptions options_;
   ClockModel model_;
@@ -68,6 +72,9 @@ class ClockWindow : public QRasterWindow {
   QTimer weather_timer_;
   QNetworkAccessManager network_;
   QPointer<QNetworkReply> reply_;
+  WpaClient wpa_;
+  int wifi_check_ticks_ = 0;  ///< check STATUS for this many more ticks
+  QString joining_;           ///< the network a join waits for
   bool screenshot_done_ = false;
   int ticks_ = 0;
 };

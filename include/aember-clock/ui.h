@@ -15,10 +15,11 @@
 
 #include <aember-clock/settings.h>
 #include <aember-clock/weather.h>
+#include <aember-clock/wifi.h>
 
 namespace aember::clock {
 
-enum class Screen { kClock, kAlarm, kSettings };
+enum class Screen { kClock, kAlarm, kSettings, kWifi, kWifiPassword };
 
 enum class Action {
   kNone,
@@ -38,7 +39,18 @@ enum class Action {
   kNightDimToggle,
   kSnooze,
   kStop,
+  kOpenWifi,  ///< the network list (scans)
+  kWifiRescan,
+  kWifiPick,  ///< Button::arg: the index in View::wifi_networks
+  kKey,       ///< Button::arg: the character (Unicode)
+  kKeyBackspace,
+  kKeyShift,    ///< capitals for one letter
+  kKeySymbols,  ///< letters <-> symbols
+  kWifiJoin,
 };
+
+/// The on-screen keyboard's layers.
+enum class Keys { kLower, kUpper, kSymbols };
 
 /// Everything one frame shows.
 struct View {
@@ -49,6 +61,13 @@ struct View {
   qint64 local_s = 0;      ///< local time, seconds since the epoch
   bool ringing = false;
   std::optional<qint64> snoozed_until;  ///< local seconds
+
+  std::vector<WifiNetwork> wifi_networks;  ///< strongest first
+  QString wifi_status;     ///< "Scanning", an error, "Connected to ..."
+  QString wifi_connected;  ///< the network joined, empty if none
+  int wifi_selected = -1;  ///< on the password screen
+  QString password;
+  Keys keys = Keys::kLower;
 };
 
 struct Button {
@@ -56,6 +75,8 @@ struct Button {
   Action action = Action::kNone;
   QString label;
   bool primary = false;  ///< filled in the accent colour
+  int arg = -1;          ///< kWifiPick: the network; kKey: the character
+  int bars = 0;          ///< kWifiPick: signal strength, 1-4
 };
 
 /// The buttons of @p view's screen at @p size (while ringing: only Snooze
@@ -64,6 +85,12 @@ std::vector<Button> Buttons(const View& view, QSizeF size);
 
 /// The action under @p pos, kNone outside every button.
 Action HitTest(const View& view, QSizeF size, QPointF pos);
+
+/// The button under @p pos (its action and arg), if any.
+std::optional<Button> HitButton(const View& view, QSizeF size, QPointF pos);
+
+/// Networks the list screen shows (the rest don't fit).
+inline constexpr int kWifiRows = 4;
 
 /// "07:05" or "7:05 AM".
 QString FormatTime(int hour, int minute, bool use_24h);
