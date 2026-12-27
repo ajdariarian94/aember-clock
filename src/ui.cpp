@@ -842,6 +842,9 @@ void PaintFleet(QPainter& p, QSizeF s, const View& v) {
       QRectF{m, y + h, w, h},
       Qt::AlignCenter,
       p.fontMetrics().elidedText(line2, Qt::ElideMiddle, static_cast<int>(w)));
+  p.drawText(QRectF{m, y + 2 * h, w, h},
+             Qt::AlignCenter,
+             QStringLiteral("aember-clock %1").arg(ClockVersion()));
 }
 
 void PaintKeyboard(QPainter& p, QSizeF s, const View& v) {

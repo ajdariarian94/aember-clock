@@ -40,6 +40,8 @@ QByteArray QueryFleetStatus(const QString& path) {
   return line;
 }
 
+QString ClockVersion() { return QStringLiteral(AEMBER_CLOCK_VERSION); }
+
 QString FleetSummary(const FleetStatus& s) {
   if (!s.available) return QStringLiteral("Not set up");
   if (s.claimed == true) return QStringLiteral("Claimed");

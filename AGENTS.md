@@ -29,6 +29,7 @@ src/main.cpp                         flags, platform, input, fonts
 tests/test_clock.cpp                 Qt Test
 cad/aember-clock.scad, cad/build.py  the case → cad/stl/*.stl, cad/aember-clock.gltf/.glb
 tools/qemu-demo.sh, tools/qmp.py     the clock in aember on QEMU (window or --check)
+tools/fleet-demo.sh                  fleet server (Docker) + clock with auth/agent in QEMU: claim, push
 ```
 
 ## How it runs

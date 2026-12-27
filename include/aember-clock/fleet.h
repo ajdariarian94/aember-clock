@@ -31,6 +31,9 @@ FleetStatus ParseFleetStatus(const QByteArray& line);
 /// empty when nobody answers.
 QByteArray QueryFleetStatus(const QString& path);
 
+/// This build's version (CMake: the project's or $AEMBER_CLOCK_VERSION).
+QString ClockVersion();
+
 /// What the settings row says.
 QString FleetSummary(const FleetStatus& status);
 

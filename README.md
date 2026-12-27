@@ -37,6 +37,15 @@ aember --help
 
 On a PC: `build/configure/.../aember-clock --offline --screenshot out.png --quit`.
 
+## In a fleet
+
+Every clock flashed from the same image (the fleet server built into
+aember-auth's `auth.json`, no join token) registers itself on first start
+and waits to be claimed: Settings -> Fleet shows its claim code, and
+`aember-fleet claim <code>` adds it to a group, which then gets its updates.
+`tools/fleet-demo.sh up` tries it all on one machine (server in Docker,
+clock in QEMU); DEMO.md has the steps.
+
 ## The case
 
 `cad/aember-clock.scad` (OpenSCAD, parametric) → `cad/build.py` writes
