@@ -1,5 +1,5 @@
 cmake_minimum_required(VERSION 3.25)
-project(aember-clock VERSION 0.1.0 LANGUAGES CXX)
+project(aember-clock VERSION 0.1.1 LANGUAGES CXX)
 
 # Cross builds with the aember-resources SDK (a minimal Qt 6: Core, Gui,
 # Network, the linuxfb/offscreen platforms and the evdev input handlers).
