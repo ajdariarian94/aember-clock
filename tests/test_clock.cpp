@@ -139,8 +139,10 @@ class ClockTest : public QObject {
     QVERIFY(url.contains(QStringLiteral("latitude=49.4521")));
     QVERIFY(url.contains(QStringLiteral("temperature_2m,weather_code,is_day")));
     QVERIFY(url.contains(QStringLiteral("timezone=auto")));
-    QVERIFY(WeatherUrl(1, 2, true).toString().startsWith(
-        QStringLiteral("https://api.open-meteo.com/v1/forecast?")));
+    QVERIFY(WeatherUrl(1, 2, true)
+                .toString()
+                .startsWith(
+                    QStringLiteral("https://api.open-meteo.com/v1/forecast?")));
   }
 
   void SkyCodes() {
@@ -473,6 +475,19 @@ class ClockTest : public QObject {
     f.close();
     QVERIFY(ScanInputs(dir.path()).empty());
     QVERIFY(ScanInputs(dir.filePath(QStringLiteral("missing"))).empty());
+  }
+
+  void FontDirNextToTheProgram() {
+    // Regression: started through a dynamic loader (run.py dev),
+    // /proc/self/exe is the loader, so the fonts were looked for next to it
+    // and every text drew as boxes; an absolute argv[0] must win.
+    QCOMPARE(FontDir("/b/stage/usr/bin/aember-clock",
+                     "/sdk/lib/ld-linux-x86-64.so.2"),
+             std::string{"/b/stage/usr/share/aember-clock/fonts"});
+    QCOMPARE(FontDir("aember-clock", "/usr/bin/aember-clock"),
+             std::string{"/usr/share/aember-clock/fonts"});
+    QCOMPARE(FontDir(nullptr, ""),
+             std::string{"/usr/share/aember-clock/fonts"});
   }
 
   void PlatformNeedsACharacterDevice() {

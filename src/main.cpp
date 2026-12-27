@@ -25,20 +25,11 @@ constexpr std::string_view kUsage =
     "                    [--show alarm|settings]\n"
     "                    [--screenshot FILE.png [--size WxH] [--quit]]\n";
 
-/// <prefix>/share/aember-clock/fonts next to <prefix>/bin/aember-clock.
-/// An absolute @p argv0 wins over /proc/self/exe: started through a dynamic
-/// loader (`aember-cli/run.py dev`), /proc/self/exe is the loader.
-std::string FontDir(const char* argv0) {
+/// The running program's path (empty if unknown).
+std::string SelfExe() {
   std::error_code ec;
-  std::filesystem::path exe;
-  if (argv0 != nullptr && argv0[0] == '/') {
-    exe = argv0;
-  } else {
-    exe = std::filesystem::read_symlink("/proc/self/exe", ec);
-  }
-  if (ec || exe.empty()) return "/usr/share/aember-clock/fonts";
-  return (exe.parent_path().parent_path() / "share" / "aember-clock" / "fonts")
-      .string();
+  auto exe = std::filesystem::read_symlink("/proc/self/exe", ec);
+  return ec ? std::string{} : exe.string();
 }
 
 void Log(const QString& message) {
@@ -121,7 +112,9 @@ int main(int argc, char** argv) {
     }
   }
   if (qEnvironmentVariableIsEmpty("QT_QPA_FONTDIR")) {
-    qputenv("QT_QPA_FONTDIR", QByteArray::fromStdString(FontDir(argv[0])));
+    qputenv(
+        "QT_QPA_FONTDIR",
+        QByteArray::fromStdString(aember::clock::FontDir(argv[0], SelfExe())));
   }
 
   QGuiApplication app{argc, argv};

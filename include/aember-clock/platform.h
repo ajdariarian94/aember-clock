@@ -6,6 +6,7 @@
 
 #include <QByteArray>
 #include <QString>
+#include <string>
 #include <vector>
 
 namespace aember::clock {
@@ -32,5 +33,11 @@ std::vector<InputCaps> ScanInputs(const QString& dir);
 /// usb-tablet, some touch controllers). Empty when there are none, so a
 /// real touchscreen or mouse keeps Qt's discovery.
 QByteArray AbsolutePointerParameters(const std::vector<InputCaps>& inputs);
+
+/// <prefix>/share/aember-clock/fonts for the program at @p argv0 (an
+/// absolute path) or else @p self_exe (/proc/self/exe). argv0 wins: started
+/// through a dynamic loader (`aember-cli/run.py dev`), /proc/self/exe is
+/// the loader. Neither: /usr/share/aember-clock/fonts.
+std::string FontDir(const char* argv0, const std::string& self_exe);
 
 }  // namespace aember::clock
