@@ -24,6 +24,7 @@ include/aember-clock/platform.h      linuxfb or offscreen; evdev scan for absolu
 include/aember-clock/backlight.h     BacklightPercent (night dimming, pure) + sysfs writer
 include/aember-clock/alarm-sound.h   AlarmPcm (the beeps, pure) + raw-ALSA player thread
 include/aember-clock/wifi.h          scan results/join commands (pure) + wpa_supplicant client
+include/aember-clock/fleet.h         aember-auth status (claim code) parser + socket query
 src/main.cpp                         flags, platform, input, fonts
 tests/test_clock.cpp                 Qt Test
 cad/aember-clock.scad, cad/build.py  the case → cad/stl/*.stl, cad/aember-clock.gltf/.glb
@@ -52,6 +53,10 @@ tools/qemu-demo.sh, tools/qmp.py     the clock in aember on QEMU (window or --ch
   quoted passphrase), SELECT_NETWORK, SAVE_CONFIG, then STATUS until
   COMPLETED (30 s). The board config needs `update_config=1` on a
   writable file (hardware/BOM.md). No wpa_supplicant: "not available".
+- Fleet: Settings → Fleet shows aember-auth's status (`/run/aember-auth/auth.sock`,
+  bound in, optional; asked every 10 s, every 2 s on that screen): the
+  claim code while the device waits (`aember-fleet claim <code>`), then
+  "Claimed" with its device id. No aember-auth: "Not set up".
 - Back to the clock face after 60 s without a tap; the alarm stops by
   itself after 20 min.
 - Backlight: `/sys/class/backlight/<first>/` (the aember-pwm-backlight
@@ -63,7 +68,7 @@ tools/qemu-demo.sh, tools/qmp.py     the clock in aember on QEMU (window or --ch
   played through the kernel interface directly (`<sound/asound.h>`
   ioctls: the SDK has no libasound), 48 kHz S16 stereo, on a thread while
   ringing. No card: silent. Not yet heard on real hardware.
-- `aember-clock [--settings F] [--offline] [--at UTC_S] [--show alarm|settings]
+- `aember-clock [--settings F] [--offline] [--at UTC_S] [--show alarm|settings|fleet]
   [--screenshot F.png [--size WxH] [--quit]]`.
 
 ## Rules

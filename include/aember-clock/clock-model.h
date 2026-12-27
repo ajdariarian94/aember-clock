@@ -49,6 +49,7 @@ class ClockModel {
   void SetWifiConnected(const QString& ssid);
   /// After a join: back to the list (the password is forgotten).
   void WifiJoined(const QString& status);
+  void SetFleet(const FleetStatus& status);
 
   /// UTC plus the place's offset: the weather service's (DST included)
   /// once known, the city's standard offset before.
@@ -74,6 +75,7 @@ class ClockModel {
   int wifi_selected_ = -1;
   QString password_;
   Keys keys_ = Keys::kLower;
+  FleetStatus fleet_;
 };
 
 }  // namespace aember::clock

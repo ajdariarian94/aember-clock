@@ -32,9 +32,11 @@
     "# The screen's backlight (aember-pwm-backlight overlay), writable; absent elsewhere",
     "lxc.mount.entry = /sys/devices/platform/backlight sys/devices/platform/backlight none bind,create=dir,optional 0 0",
     "# wpa_supplicant's control socket (aember's wifi package): the Wi-Fi setup screen",
-    "lxc.mount.entry = /run/wpa_supplicant run/wpa_supplicant none bind,create=dir,optional 0 0"
+    "lxc.mount.entry = /run/wpa_supplicant run/wpa_supplicant none bind,create=dir,optional 0 0",
+    "# aember-auth's socket (the fleet: claim code, claimed or not), optional",
+    "lxc.mount.entry = /run/aember-auth run/aember-auth none bind,create=dir,optional 0 0"
   ],
-  "host_dirs": ["/var/lib/aember-clock", "/run/wpa_supplicant"],
+  "host_dirs": ["/var/lib/aember-clock", "/run/wpa_supplicant", "/run/aember-auth"],
   "files": [
     {
       "src": "{sysroot}/usr/lib/locale/locale-archive",

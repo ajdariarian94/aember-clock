@@ -13,13 +13,14 @@
 #include <optional>
 #include <vector>
 
+#include <aember-clock/fleet.h>
 #include <aember-clock/settings.h>
 #include <aember-clock/weather.h>
 #include <aember-clock/wifi.h>
 
 namespace aember::clock {
 
-enum class Screen { kClock, kAlarm, kSettings, kWifi, kWifiPassword };
+enum class Screen { kClock, kAlarm, kSettings, kWifi, kWifiPassword, kFleet };
 
 enum class Action {
   kNone,
@@ -47,6 +48,7 @@ enum class Action {
   kKeyShift,    ///< capitals for one letter
   kKeySymbols,  ///< letters <-> symbols
   kWifiJoin,
+  kOpenFleet,  ///< the claim code and the fleet's answer
 };
 
 /// The on-screen keyboard's layers.
@@ -68,6 +70,8 @@ struct View {
   int wifi_selected = -1;  ///< on the password screen
   QString password;
   Keys keys = Keys::kLower;
+
+  FleetStatus fleet;
 };
 
 struct Button {

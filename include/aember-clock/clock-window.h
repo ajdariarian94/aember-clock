@@ -29,6 +29,8 @@ struct WindowOptions {
   QSize screenshot_size;  ///< empty: the window's size
   /// Open a screen at start (screenshots of every screen for the docs).
   Action start = Action::kNone;
+  /// aember-auth's socket (bound in when the board has aember-auth).
+  QString fleet_socket = QStringLiteral("/run/aember-auth/auth.sock");
   /// The current UTC time in seconds; tests replace it.
   std::function<qint64()> now;
 };

@@ -20,7 +20,7 @@ add_library(aember-clock-lib STATIC src/weather.cpp src/settings.cpp
                                     src/backlight.cpp src/alarm-sound.cpp
                                     src/alarm.cpp src/ui.cpp
                                     src/clock-model.cpp src/clock-window.cpp
-                                    src/platform.cpp src/wifi.cpp)
+                                    src/platform.cpp src/wifi.cpp src/fleet.cpp)
 target_include_directories(aember-clock-lib PUBLIC include)
 target_link_libraries(aember-clock-lib PUBLIC Qt6::Core Qt6::Gui Qt6::Network
                                              Threads::Threads)
