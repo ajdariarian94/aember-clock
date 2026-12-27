@@ -8,6 +8,7 @@
 #   tools/fleet-demo.sh up [--headless]  server + build + boot (window)
 #   tools/fleet-demo.sh admin ARGS...    aember-fleet in the server container:
 #                                          admin login       (admin / admin)
+#                                          admin passwd      (required next)
 #                                          admin devices
 #                                          admin claim K7QF-29XM --group home
 #   tools/fleet-demo.sh push VERSION     build the clock as VERSION, upload it
@@ -105,7 +106,8 @@ up() {
   local mode=()
   [ "${1:-}" = --headless ] && mode=(--headless)
   say "booting the clock; Settings -> Fleet shows its claim code. Then:"
-  say "  https://localhost:$port in a browser, or $0 admin login  (user admin, password admin)"
+  say "  https://localhost:$port in a browser, or $0 admin login  (admin / admin,"
+  say "    then choose a new password: the page asks, or $0 admin passwd)"
   say "  $0 admin claim <code> --group $group"
   say "  $0 push 0.2.0"
   python3 "$here/aember-cli/run.py" qemu "${mode[@]}" \

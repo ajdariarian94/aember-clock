@@ -13,7 +13,8 @@ aember-fleet server in Docker on `localhost:8443` and the clock in QEMU
 `auth.json`, no join token). Then:
 
 ```bash
-tools/fleet-demo.sh admin login          # admin / admin (change it: admin passwd)
+tools/fleet-demo.sh admin login          # admin / admin
+tools/fleet-demo.sh admin passwd         # required before anything else
 tools/fleet-demo.sh admin devices        # the clock, unclaimed, with its claim_code
 tools/fleet-demo.sh admin claim K7QF-29XM --group home   # the code on Settings -> Fleet
 tools/fleet-demo.sh push 0.2.0           # build, upload, assign: Fleet shows 0.2.0
