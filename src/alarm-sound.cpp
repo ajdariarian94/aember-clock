@@ -12,27 +12,9 @@
 #include <unistd.h>
 
 #include <aember-clock/alarm-sound.h>
+#include <aember-clock/ioctl.h>
 
 namespace aember::clock {
-
-namespace {
-
-/// The type of ioctl()'s request parameter: unsigned long in glibc, int in
-/// musl.
-template <typename Request>
-Request RequestOf(int (*)(int, Request, ...));
-using IoctlRequest = decltype(RequestOf(&::ioctl));
-
-/// ::ioctl with @p request converted to the C library's type.
-/// Regression: musl's ioctl takes an int, and ALSA's request numbers
-/// (_IOR/_IOW with the read bit) overflow it: -Werror=overflow broke the
-/// musl builds.
-template <typename... Args>
-int Ioctl(int fd, unsigned long request, Args... args) {
-  return ::ioctl(fd, static_cast<IoctlRequest>(request), args...);
-}
-
-}  // namespace
 
 std::vector<std::int16_t> AlarmPcm(std::int64_t offset, int frames) {
   constexpr double kHz = 880.0;

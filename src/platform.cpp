@@ -13,6 +13,7 @@
 #include <sys/stat.h>
 #include <unistd.h>
 
+#include <aember-clock/ioctl.h>
 #include <aember-clock/platform.h>
 
 namespace aember::clock {
@@ -51,8 +52,8 @@ std::vector<InputCaps> ScanInputs(const QString& dir) {
     BitSet<ABS_CNT> abs{};
     BitSet<KEY_CNT> key{};
     const bool ok =
-        ::ioctl(fd, EVIOCGBIT(EV_ABS, sizeof(abs)), abs.data()) >= 0 &&
-        ::ioctl(fd, EVIOCGBIT(EV_KEY, sizeof(key)), key.data()) >= 0;
+        Ioctl(fd, EVIOCGBIT(EV_ABS, sizeof(abs)), abs.data()) >= 0 &&
+        Ioctl(fd, EVIOCGBIT(EV_KEY, sizeof(key)), key.data()) >= 0;
     ::close(fd);
     if (!ok) continue;
     out.push_back({path,
