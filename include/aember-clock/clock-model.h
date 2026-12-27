@@ -31,6 +31,11 @@ class ClockModel {
     bool wifi_scan = false;      ///< the Wi-Fi list opened or Rescan
     /// Join this network with View::password (Join on the keyboard).
     std::optional<WifiNetwork> wifi_join;
+    std::optional<bool> bt_scan;     ///< discovery on or off
+    QString bt_pair;                 ///< pair with this device (its path)
+    QString bt_connect;              ///< use this paired phone (address)
+    std::optional<bool> bt_confirm;  ///< the answer to the passkey
+    QString bt_forget;               ///< unpair this phone (address)
   };
 
   /// A tap (or click) at @p pos on a frame of @p size.
@@ -50,6 +55,9 @@ class ClockModel {
   /// After a join: back to the list (the password is forgotten).
   void WifiJoined(const QString& status);
   void SetFleet(const FleetStatus& status);
+  /// Bluetooth's state. True when the settings changed (the phone whose
+  /// internet came up is saved, to reconnect to): save them.
+  bool SetBluetooth(const BtState& state);
 
   /// UTC plus the place's offset: the weather service's (DST included)
   /// once known, the city's standard offset before.
@@ -76,6 +84,7 @@ class ClockModel {
   QString password_;
   Keys keys_ = Keys::kLower;
   FleetStatus fleet_;
+  BtState bt_;
 };
 
 }  // namespace aember::clock

@@ -24,7 +24,7 @@ from aember_project import Project, main  # noqa: E402
 
 NAME = "aember-clock"
 # aember-resources release with the SDKs (Qt since v0.1.13).
-RESOURCES_VERSION = "0.1.17"
+RESOURCES_VERSION = "0.1.18"
 TESTS = "sdk"  # built with the x64 SDK, run through its loader: needs its libraries
 
 # This repository's own commands: name → the program it runs.

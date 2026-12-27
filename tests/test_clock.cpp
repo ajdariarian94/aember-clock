@@ -15,9 +15,11 @@
 #include <sys/un.h>
 #include <unistd.h>
 
+#include "fake-bluez.h"
 #include <aember-clock/alarm-sound.h>
 #include <aember-clock/alarm.h>
 #include <aember-clock/backlight.h>
+#include <aember-clock/bluetooth.h>
 #include <aember-clock/clock-model.h>
 #include <aember-clock/clock-window.h>
 #include <aember-clock/platform.h>
@@ -41,8 +43,28 @@ const QString kScan = QStringLiteral(
     "aa:aa:aa:aa:aa:06\t2412\t-90\t[WPA2-PSK-CCMP][ESS]\tNeighbour with a very "
     "long network name\n");
 
+BtDevice Phone(const char* name, bool paired = false, bool online = false) {
+  BtDevice d;
+  d.path = QStringLiteral("/org/bluez/hci0/dev_%1").arg(QLatin1String(name));
+  d.address = QStringLiteral("11:22:33:44:55:66");
+  d.name = QLatin1String(name);
+  d.named = true;
+  d.paired = paired;
+  d.online = online;
+  d.phone = d.nap = true;
+  return d;
+}
+
 View WifiView() {
   View v;
+  v.bt.available = true;
+  v.bt.devices = {Phone("Pixel 8", true, true),
+                  Phone("Galaxy"),
+                  Phone("iPhone"),
+                  Phone("Moto"),
+                  Phone("Nokia")};
+  v.bt.network = QStringLiteral("11:22:33:44:55:66");
+  v.bt.network_name = QStringLiteral("Pixel 8");
   v.wifi_networks = ParseScanResults(kScan);
   v.wifi_connected = QStringLiteral("Home");
   v.wifi_selected = 0;
@@ -359,7 +381,8 @@ class ClockTest : public QObject {
                             Screen::kSettings,
                             Screen::kWifi,
                             Screen::kWifiPassword,
-                            Screen::kFleet}) {
+                            Screen::kFleet,
+                            Screen::kBluetooth}) {
         for (bool ringing : {false, true}) {
           View v = WifiView();
           v.screen = screen;
@@ -396,7 +419,8 @@ class ClockTest : public QObject {
                             Screen::kSettings,
                             Screen::kWifi,
                             Screen::kWifiPassword,
-                            Screen::kFleet}) {
+                            Screen::kFleet,
+                            Screen::kBluetooth}) {
         View v = WifiView();
         v.screen = screen;
         v.local_s = LocalAt(7, 42, 13);
@@ -847,6 +871,273 @@ class ClockTest : public QObject {
     QVERIFY(!sound.playing() || FindPcm() != "");
     sound.Stop();
     QVERIFY(!sound.playing());
+  }
+
+  // ----- Bluetooth -----------------------------------------------------------
+
+  void ParsesBlueZObjects() {
+    const auto props =
+        [](std::initializer_list<std::pair<QString, QVariant>> l) {
+          QVariantMap m;
+          for (const auto& [k, v] : l) m.insert(k, v);
+          return m;
+        };
+    QVariantMap objects;
+    objects[QStringLiteral("/org/bluez/hci1")] =
+        QVariantMap{{QStringLiteral("org.bluez.Adapter1"),
+                     props({{QStringLiteral("Powered"), false}})}};
+    objects[QStringLiteral("/org/bluez/hci0")] =
+        QVariantMap{{QStringLiteral("org.bluez.Adapter1"),
+                     props({{QStringLiteral("Powered"), true},
+                            {QStringLiteral("Discovering"), true}})}};
+    objects[QStringLiteral("/org/bluez/hci0/dev_11")] = QVariantMap{
+        {QStringLiteral("org.bluez.Device1"),
+         props(
+             {{QStringLiteral("Address"), QStringLiteral("11:22:33:44:55:66")},
+              {QStringLiteral("Name"), QStringLiteral("Pixel 8")},
+              {QStringLiteral("Alias"), QStringLiteral("Anna's phone")},
+              {QStringLiteral("Icon"), QStringLiteral("phone")},
+              {QStringLiteral("Paired"), true},
+              {QStringLiteral("RSSI"), -48},
+              {QStringLiteral("UUIDs"),
+               QStringList{
+                   QStringLiteral("00001116-0000-1000-8000-00805F9B34FB")}}})},
+        {QStringLiteral("org.bluez.Network1"),
+         props({{QStringLiteral("Connected"), true},
+                {QStringLiteral("Interface"), QStringLiteral("bnep0")}})}};
+    // Wrong types keep the defaults; no name: not listed.
+    objects[QStringLiteral("/org/bluez/hci0/dev_77")] =
+        QVariantMap{{QStringLiteral("org.bluez.Device1"),
+                     props({{QStringLiteral("Address"),
+                             QStringLiteral("77:88:99:AA:BB:CC")},
+                            {QStringLiteral("Paired"), QStringLiteral("true")},
+                            {QStringLiteral("RSSI"), QStringLiteral("-20")}})}};
+    // Another adapter's device: ignored.
+    objects[QStringLiteral("/org/bluez/hci1/dev_99")] = QVariantMap{
+        {QStringLiteral("org.bluez.Device1"),
+         props({{QStringLiteral("Name"), QStringLiteral("Other")}})}};
+
+    const BtObjects o = ParseObjects(objects);
+    QCOMPARE(o.adapter, QStringLiteral("/org/bluez/hci0"));
+    QVERIFY(o.powered && o.discovering);
+    QCOMPARE(o.devices.size(), std::size_t{2});
+    const BtDevice& phone = o.devices[0];
+    QCOMPARE(phone.name, QStringLiteral("Anna's phone"));
+    QVERIFY(phone.named && phone.paired && phone.phone && phone.nap);
+    QVERIFY(phone.online);
+    QCOMPARE(phone.interface, QStringLiteral("bnep0"));
+    QCOMPARE(phone.rssi, -48);
+    const BtDevice& gadget = o.devices[1];
+    QVERIFY(!gadget.paired && !gadget.named);
+    QCOMPARE(gadget.rssi, -127);
+    QCOMPARE(gadget.name, QStringLiteral("77:88:99:AA:BB:CC"));
+    QCOMPARE(ListedDevices(o.devices).size(), std::size_t{1});
+    QVERIFY(ParseObjects({}).adapter.isEmpty());
+  }
+
+  void ListsPhonesFirst() {
+    BtDevice speaker = Phone("Speaker");
+    speaker.phone = speaker.nap = false;
+    speaker.rssi = -30;
+    BtDevice near = Phone("Near");
+    near.rssi = -40;
+    BtDevice far = Phone("Far");
+    far.rssi = -80;
+    BtDevice paired = Phone("Paired", true);
+    const auto listed = ListedDevices({speaker, far, near, paired});
+    QStringList names;
+    for (const BtDevice& d : listed) names << d.name;
+    QCOMPARE(names,
+             (QStringList{QStringLiteral("Paired"),
+                          QStringLiteral("Near"),
+                          QStringLiteral("Far"),
+                          QStringLiteral("Speaker")}));
+    QCOMPARE(PasskeyText(42917), QStringLiteral("042 917"));
+    QCOMPARE(PasskeyText(999999), QStringLiteral("999 999"));
+  }
+
+  void SettingsKeepThePhone() {
+    Settings s;
+    s.phone = QStringLiteral("aa:bb:cc:dd:ee:ff");
+    const auto back = SettingsFromJson(ToJson(Normalized(s)));
+    QVERIFY(back);
+    QCOMPARE(back->phone, QStringLiteral("AA:BB:CC:DD:EE:FF"));
+    QVERIFY(
+        SettingsFromJson(R"({"phone": "not an address"})")->phone.isEmpty());
+    QVERIFY(!ToJson(Settings{}).contains("phone"));
+  }
+
+  void PairsAPhoneAndKeepsIt() {
+    ClockModel m;
+    BtState bt;
+    bt.available = true;
+    bt.devices = {Phone("Pixel 8")};
+    QVERIFY(!m.SetBluetooth(bt));
+    m.Apply(Action::kOpenSettings, 0);
+    auto e = m.Apply(Action::kOpenBluetooth, 0);
+    QCOMPARE(m.view().screen, Screen::kBluetooth);
+    QCOMPARE(e.bt_scan, std::optional<bool>{true});
+    bt.scanning = true;
+    m.SetBluetooth(bt);
+    e = m.Apply(Action::kBtPick, 0, 0);
+    QCOMPARE(e.bt_pair, bt.devices[0].path);
+    QCOMPARE(e.bt_scan, std::optional<bool>{false});
+    QVERIFY(m.Apply(Action::kBtPick, 0, 7).bt_pair.isEmpty());
+
+    bt.scanning = false;
+    bt.passkey = 42917;
+    bt.passkey_device = QStringLiteral("Pixel 8");
+    m.SetBluetooth(bt);
+    // While the passkey waits: only Same and Different.
+    QCOMPARE(Buttons(m.view(), {800, 480}).size(), std::size_t{2});
+    e = m.Apply(Action::kBtConfirm, 0);
+    QCOMPARE(e.bt_confirm, std::optional<bool>{true});
+
+    bt.passkey.reset();
+    bt.devices[0].paired = bt.devices[0].online = true;
+    bt.network = bt.devices[0].address;
+    bt.network_name = bt.devices[0].name;
+    QVERIFY(m.SetBluetooth(bt));  // saved: reconnect after a restart
+    QCOMPARE(m.settings().phone, QStringLiteral("11:22:33:44:55:66"));
+    QVERIFY(!m.SetBluetooth(bt));
+    QVERIFY(m.Apply(Action::kBtPick, 0, 0).bt_connect.isEmpty());  // in use
+
+    // A saved phone: Forget, not Scan; opening doesn't scan.
+    m.Apply(Action::kBack, 0);
+    QVERIFY(!m.Apply(Action::kOpenBluetooth, 0).bt_scan.has_value());
+    e = m.Apply(Action::kBtForget, 0);
+    QCOMPARE(e.bt_forget, QStringLiteral("11:22:33:44:55:66"));
+    QVERIFY(e.save_settings);
+    QVERIFY(m.settings().phone.isEmpty());
+    m.Apply(Action::kBack, 0);
+    QCOMPARE(m.view().screen, Screen::kSettings);
+  }
+
+  void BluetoothScreensFitEverySize() {
+    for (const QSize& size : kSizes) {
+      for (int variant = 0; variant < 3; ++variant) {
+        View v = WifiView();
+        v.screen = Screen::kBluetooth;
+        if (variant == 1) {
+          v.bt.passkey = 42917;
+          v.bt.passkey_device = QStringLiteral("Pixel 8");
+        }
+        if (variant == 2) v.bt = BtState{};
+        const auto b = Buttons(v, QSizeF{size});
+        const QRectF frame{QPointF{0, 0}, QSizeF{size}};
+        for (std::size_t i = 0; i < b.size(); ++i) {
+          QVERIFY(frame.contains(b[i].rect));
+          for (std::size_t j = i + 1; j < b.size(); ++j) {
+            QVERIFY(!b[i].rect.intersects(b[j].rect));
+          }
+          QCOMPARE(HitTest(v, QSizeF{size}, b[i].rect.center()), b[i].action);
+        }
+        QImage image{size, QImage::Format_RGB32};
+        QPainter p{&image};
+        Paint(p, size, v);
+        p.end();
+        // AEMBER_CLOCK_SHOTS=<dir>: the frames, to look at.
+        const QString shots = qEnvironmentVariable("AEMBER_CLOCK_SHOTS");
+        if (!shots.isEmpty() && size == QSize{800, 480}) {
+          image.save(
+              QStringLiteral("%1/bluetooth-%2.png").arg(shots).arg(variant));
+        }
+        if (!shots.isEmpty() && size == QSize{800, 480} && variant == 0) {
+          View settings = v;
+          settings.screen = Screen::kSettings;
+          QImage frame{size, QImage::Format_RGB32};
+          QPainter sp{&frame};
+          Paint(sp, size, settings);
+          sp.end();
+          frame.save(QStringLiteral("%1/settings.png").arg(shots));
+        }
+      }
+    }
+  }
+
+  // The client against a fake bluetoothd (a D-Bus peer, the same calls).
+  void BluezClientPairsAndConnects() {
+    test::FakeBluez fake;
+    QVERIFY(!fake.address().isEmpty());
+    BluezClient client{fake.address(), false};
+    const auto wait = [](const std::function<bool()>& done) {
+      for (int i = 0; i < 400 && !done(); ++i) {
+        std::this_thread::sleep_for(std::chrono::milliseconds{10});
+      }
+      return done();
+    };
+    QVERIFY(wait([&] { return client.State().available; }));
+    QVERIFY(wait([&] { return fake.world().agent; }));  // DisplayYesNo
+
+    client.Scan(true);
+    QVERIFY(wait([&] { return !client.State().devices.empty(); }));
+    QVERIFY(fake.world().powered);
+    QCOMPARE(fake.world().transport, std::string{"bredr"});
+    BtState s = client.State();
+    QVERIFY(s.scanning);
+    QCOMPARE(s.devices.size(), std::size_t{1});  // the nameless one: not
+    QCOMPARE(s.devices[0].name, QStringLiteral("Pixel 8"));
+    QVERIFY(s.devices[0].nap && s.devices[0].phone);
+
+    // Different numbers: not paired.
+    client.Pair(s.devices[0].path);
+    QVERIFY(wait([&] { return client.State().passkey.has_value(); }));
+    QCOMPARE(*client.State().passkey, test::FakeBluez::kPasskey);
+    QCOMPARE(client.State().passkey_device, QStringLiteral("Pixel 8"));
+    client.Confirm(false);
+    QVERIFY(wait([&] {
+      return client.State().status.startsWith(QLatin1String("Not paired"));
+    }));
+    QVERIFY(!fake.world().paired);
+
+    // The same: paired, trusted, its internet in use.
+    client.Pair(s.devices[0].path);
+    QVERIFY(wait([&] { return client.State().passkey.has_value(); }));
+    client.Confirm(true);
+    QVERIFY(wait([&] { return !client.State().network.isEmpty(); }));
+    s = client.State();
+    QCOMPARE(s.network, QString::fromLatin1(test::FakeBluez::kPhoneAddress));
+    QCOMPARE(s.network_name, QStringLiteral("Pixel 8"));
+    QVERIFY(!s.passkey);
+    QVERIFY(fake.world().paired && fake.world().trusted && fake.world().online);
+
+    // Forget: unpaired, the internet gone.
+    client.Forget(s.network);
+    QVERIFY(wait([&] { return client.State().network.isEmpty(); }));
+    QVERIFY(!fake.world().paired);
+  }
+
+  void BluezClientSaysWhenTetheringIsOff() {
+    test::FakeBluez fake;
+    fake.SetTethering(false);
+    BluezClient client{fake.address(), false};
+    const auto wait = [](const std::function<bool()>& done) {
+      for (int i = 0; i < 400 && !done(); ++i) {
+        std::this_thread::sleep_for(std::chrono::milliseconds{10});
+      }
+      return done();
+    };
+    QVERIFY(wait([&] { return fake.world().agent; }));
+    client.Scan(true);
+    QVERIFY(wait([&] { return !client.State().devices.empty(); }));
+    client.Pair(client.State().devices[0].path);
+    QVERIFY(wait([&] { return client.State().passkey.has_value(); }));
+    client.Confirm(true);
+    QVERIFY(wait([&] {
+      return client.State().status.contains(QLatin1String("tethering"));
+    }));
+    QVERIFY(client.State().network.isEmpty());
+    // Switched on: Connect (as the clock retries) brings it up.
+    fake.SetTethering(true);
+    client.Connect(QString::fromLatin1(test::FakeBluez::kPhoneAddress));
+    QVERIFY(wait([&] { return !client.State().network.isEmpty(); }));
+  }
+
+  void BluezClientWithoutABus() {
+    BluezClient client{QStringLiteral("unix:path=/nonexistent/bus"), true};
+    std::this_thread::sleep_for(std::chrono::milliseconds{200});
+    QVERIFY(!client.State().available);
+    client.Scan(true);  // dropped, no crash
   }
 };
 

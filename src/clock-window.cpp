@@ -27,6 +27,7 @@ constexpr int kWifiJoinWaitTicks = 30;  // seconds to wait for COMPLETED
 constexpr int kScreenshotWaitTicks = 10;
 constexpr int kFleetPollTicks = 10;       // aember-auth's status, every 10 s
 constexpr int kFleetScreenPollTicks = 2;  // ... every 2 s on the Fleet screen
+constexpr int kPhoneRetryTicks = 30;      // reconnect to the saved phone
 
 void Log(const QString& message) {
   QTextStream{stdout} << "aember-clock: " << message << Qt::endl;
@@ -39,6 +40,9 @@ ClockWindow::ClockWindow(WindowOptions options)
       model_{LoadSettings(options_.settings_path)} {
   if (!options_.now) {
     options_.now = [] { return QDateTime::currentSecsSinceEpoch(); };
+  }
+  if (!options_.bluetooth_bus.isEmpty()) {
+    bluez_ = std::make_unique<BluezClient>(options_.bluetooth_bus);
   }
   tick_.setSingleShot(true);
   connect(&tick_, &QTimer::timeout, this, [this] {
@@ -90,6 +94,7 @@ void ClockWindow::Tick() {
   }
   backlight_.Set(model_.BacklightPercentAt(options_.now()));
   UpdateSound();
+  UpdateBluetooth();
   if (wifi_check_ticks_ > 0) {
     if (--wifi_check_ticks_ == 0) {
       model_.SetWifiStatus(QStringLiteral("Not connected: check the password"));
@@ -167,7 +172,40 @@ void ClockWindow::Handle(const ClockModel::Effect& effect) {
   if (effect.fetch_weather) FetchWeather();
   if (effect.wifi_scan) ScanWifi();
   if (effect.wifi_join) JoinWifi(*effect.wifi_join);
+  if (bluez_) {
+    if (effect.bt_scan) bluez_->Scan(*effect.bt_scan);
+    if (!effect.bt_pair.isEmpty()) bluez_->Pair(effect.bt_pair);
+    if (!effect.bt_connect.isEmpty()) bluez_->Connect(effect.bt_connect);
+    if (effect.bt_confirm) bluez_->Confirm(*effect.bt_confirm);
+    if (!effect.bt_forget.isEmpty()) {
+      Log(QStringLiteral("bluetooth: forget %1").arg(effect.bt_forget));
+      bluez_->Forget(effect.bt_forget);
+    }
+  }
   if (effect.repaint) update();
+}
+
+void ClockWindow::UpdateBluetooth() {
+  if (!bluez_) return;
+  const BtState state = bluez_->State();
+  const BtState before = model_.view().bt;
+  if (state.network != before.network) {
+    Log(state.network.isEmpty()
+            ? QStringLiteral("bluetooth: phone's internet gone")
+            : QStringLiteral("bluetooth: internet through %1 (%2)")
+                  .arg(state.network_name, state.network));
+  }
+  if (model_.SetBluetooth(state) &&
+      !SaveSettings(options_.settings_path, model_.settings())) {
+    Log(QStringLiteral("could not save %1").arg(options_.settings_path));
+  }
+  // The saved phone: use its internet again whenever it is gone (the
+  // phone came back, tethering switched on again).
+  const QString& phone = model_.settings().phone;
+  if (!phone.isEmpty() && state.available && state.network.isEmpty() &&
+      ticks_ % kPhoneRetryTicks == 2) {
+    bluez_->Connect(phone);
+  }
 }
 
 void ClockWindow::ScanWifi() {
