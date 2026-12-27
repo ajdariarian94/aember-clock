@@ -22,7 +22,7 @@ namespace {
 
 constexpr std::string_view kUsage =
     "usage: aember-clock [--settings FILE] [--offline] [--at UTC_SECONDS]\n"
-    "                    [--show alarm|settings]\n"
+    "                    [--show alarm|settings|fleet]\n"
     "                    [--screenshot FILE.png [--size WxH] [--quit]]\n";
 
 /// The running program's path (empty if unknown).
@@ -60,6 +60,8 @@ int main(int argc, char** argv) {
         options.start = aember::clock::Action::kOpenAlarm;
       } else if (screen == "settings") {
         options.start = aember::clock::Action::kOpenSettings;
+      } else if (screen == "fleet") {
+        options.start = aember::clock::Action::kOpenFleet;
       } else {
         QTextStream{stderr} << kUsage.data();
         return 2;

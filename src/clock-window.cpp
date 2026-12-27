@@ -25,6 +25,8 @@ constexpr int kWifiScanMs = 4000;
 constexpr int kWifiJoinWaitTicks = 30;  // seconds to wait for COMPLETED
 /// Online: the screenshot waits this many ticks for the weather at most.
 constexpr int kScreenshotWaitTicks = 10;
+constexpr int kFleetPollTicks = 10;       // aember-auth's status, every 10 s
+constexpr int kFleetScreenPollTicks = 2;  // ... every 2 s on the Fleet screen
 
 void Log(const QString& message) {
   QTextStream{stdout} << "aember-clock: " << message << Qt::endl;
@@ -82,6 +84,10 @@ void ClockWindow::ScheduleTick() {
 void ClockWindow::Tick() {
   ++ticks_;
   if (model_.Tick(options_.now())) Log(QStringLiteral("alarm ringing"));
+  const bool on_fleet = model_.view().screen == Screen::kFleet;
+  if (ticks_ % (on_fleet ? kFleetScreenPollTicks : kFleetPollTicks) == 1) {
+    model_.SetFleet(ParseFleetStatus(QueryFleetStatus(options_.fleet_socket)));
+  }
   backlight_.Set(model_.BacklightPercentAt(options_.now()));
   UpdateSound();
   if (wifi_check_ticks_ > 0) {
@@ -118,7 +124,8 @@ void ClockWindow::FetchWeather() {
     reply_->abort();
   }
   const City& city = Cities()[model_.settings().city];
-  QNetworkRequest request{WeatherUrl(city.latitude, city.longitude, TlsAvailable())};
+  QNetworkRequest request{
+      WeatherUrl(city.latitude, city.longitude, TlsAvailable())};
   request.setTransferTimeout(kWeatherTimeoutMs);
   request.setHeader(QNetworkRequest::UserAgentHeader,
                     QStringLiteral("aember-clock"));

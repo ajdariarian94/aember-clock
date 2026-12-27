@@ -48,9 +48,13 @@ ClockModel::Effect ClockModel::Apply(Action action, qint64 utc_s, int arg) {
     case Action::kBack:
       // The Wi-Fi screens go back one step; the others to the clock.
       screen_ = screen_ == Screen::kWifiPassword ? Screen::kWifi
-                : screen_ == Screen::kWifi       ? Screen::kSettings
-                                                 : Screen::kClock;
+                : screen_ == Screen::kWifi || screen_ == Screen::kFleet
+                    ? Screen::kSettings
+                    : Screen::kClock;
       password_.clear();
+      break;
+    case Action::kOpenFleet:
+      screen_ = Screen::kFleet;
       break;
     case Action::kOpenWifi:
     case Action::kWifiRescan:
@@ -194,6 +198,10 @@ void ClockModel::WifiJoined(const QString& status) {
   if (screen_ == Screen::kWifiPassword) screen_ = Screen::kWifi;
 }
 
+void ClockModel::SetFleet(const FleetStatus& status) {
+  fleet_ = status;
+}
+
 View ClockModel::view() const {
   View v;
   v.screen = screen_;
@@ -208,6 +216,7 @@ View ClockModel::view() const {
   v.wifi_selected = wifi_selected_;
   v.password = password_;
   v.keys = keys_;
+  v.fleet = fleet_;
   v.snoozed_until = alarm_.snoozed_until();
   return v;
 }

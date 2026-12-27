@@ -5,13 +5,31 @@ second one (or the QEMU clock on the laptop, `aember demo`). What the
 audience sees: the clocks update by themselves, a broken release fixes
 itself, and pulling the plug in the middle of a system update does no harm.
 
+## Rehearse on the laptop (no hardware)
+
+`tools/fleet-demo.sh up` runs the whole thing on one machine: an
+aember-fleet server in Docker on `localhost:8443` and the clock in QEMU
+(released aember, aember-auth, the fleet agent, the server built into
+`auth.json`, no join token). Then:
+
+```bash
+tools/fleet-demo.sh admin login          # admin / admin (change it: admin passwd)
+tools/fleet-demo.sh admin devices        # the clock, unclaimed, with its claim_code
+tools/fleet-demo.sh admin claim K7QF-29XM --group home   # the code on Settings -> Fleet
+tools/fleet-demo.sh push 0.2.0           # build, upload, assign: Fleet shows 0.2.0
+tools/fleet-demo.sh down                 # (reset: also forget the server's data)
+```
+
 ## Before the fair
 
 - Laptop: the fleet server (aember-fleet's README, "Server"), on the
   booth's own Wi-Fi router (no venue network needed). `release.key` stays
   on the laptop, never on the server.
-- Both clocks: aember-auth + the fleet agent in the board overlay, joined
-  with a join token of group `booth`; `etc/aember/fleet/fleet.json` with
+- Both clocks: aember-auth + the fleet agent in the board overlay, the
+  server in `auth.json` and no join token: on first start each shows its
+  claim code (Settings -> Fleet); claim both into group `booth`
+  (`aember-fleet claim <code> --group booth`, or on stage: claiming is a
+  good opening). `etc/aember/fleet/fleet.json` with
   `"health_seconds": 20`. A/B on (`etc/aember/update.json`, aember's
   doc/system-updates.md) with `aember-updated` in `services.json`.
 - Three clock releases built and signed beforehand (`aember-cli/run.py all

@@ -114,7 +114,7 @@ std::vector<Button> AlarmButtons(const View& v, QSizeF s) {
 }
 
 /// Row @p i of the settings screen.
-constexpr int kSettingsRows = 5;
+constexpr int kSettingsRows = 6;
 
 QRectF SettingsRow(QSizeF s, int i) {
   const double m = Margin(s);
@@ -171,7 +171,19 @@ std::vector<Button> SettingsButtons(const View& v, QSizeF s) {
        Action::kOpenWifi,
        v.wifi_connected.isEmpty() ? QStringLiteral("Set up") : v.wifi_connected,
        false});
+  const QRectF fleet = SettingsRow(s, 5);
+  b.push_back({{fleet.left() + label,
+                fleet.top(),
+                fleet.width() - label,
+                fleet.height()},
+               Action::kOpenFleet,
+               FleetSummary(v.fleet),
+               false});
   return b;
+}
+
+std::vector<Button> FleetButtons(QSizeF s) {
+  return {{BackRect(s), Action::kBack, QStringLiteral("Back"), false}};
 }
 
 // The Wi-Fi list: kWifiRows networks, Rescan at the bottom.
@@ -741,6 +753,10 @@ void PaintSettings(QPainter& p, QSizeF s, const View& v) {
   p.drawText(QRectF{wifi.left(), wifi.top(), label, wifi.height()},
              Qt::AlignLeft | Qt::AlignVCenter,
              QStringLiteral("Wi-Fi"));
+  const QRectF fleet = SettingsRow(s, 5);
+  p.drawText(QRectF{fleet.left(), fleet.top(), label, fleet.height()},
+             Qt::AlignLeft | Qt::AlignVCenter,
+             QStringLiteral("Fleet"));
   const double arrow = city.height() * 1.2;
   p.setPen(kText);
   p.setFont(Font(s, 0.07, true));
@@ -759,7 +775,7 @@ void PaintSettings(QPainter& p, QSizeF s, const View& v) {
              QStringLiteral("%1 %").arg(v.settings.brightness));
 
   const double m = Margin(s);
-  const QRectF last = SettingsRow(s, 4);
+  const QRectF last = SettingsRow(s, kSettingsRows - 1);
   p.setPen(kDim);
   p.setFont(Font(s, 0.045));
   QString zone = v.weather && !v.weather->timezone.isEmpty()
@@ -785,6 +801,50 @@ void PaintWifi(QPainter& p, QSizeF s, const View& v) {
              Qt::AlignLeft | Qt::AlignVCenter,
              p.fontMetrics().elidedText(
                  status, Qt::ElideRight, static_cast<int>(s.width() * 0.6)));
+}
+
+// The fleet: the claim code large, how to claim, what the fleet said.
+void PaintFleet(QPainter& p, QSizeF s, const View& v) {
+  Title(p, s, QStringLiteral("Fleet"));
+  const double m = Margin(s);
+  const double top = m + s.height() * 0.15 + m;
+  const FleetStatus& f = v.fleet;
+  QString big, line1, line2;
+  if (!f.available) {
+    big = QStringLiteral("—");
+    line1 = QStringLiteral("No fleet service on this clock");
+  } else if (f.claimed == true) {
+    big = QStringLiteral("Claimed");
+    line1 = QStringLiteral("Device %1").arg(f.device_id);
+    line2 = f.server;
+  } else {
+    big = f.claim_code.isEmpty() ? QStringLiteral("…") : f.claim_code;
+    line1 = QStringLiteral("Claim this clock: aember-fleet claim %1")
+                .arg(f.claim_code);
+    line2 = f.claimed == false
+                ? QStringLiteral("Waiting at %1").arg(f.server)
+                : QStringLiteral("Connecting to %1").arg(f.server);
+  }
+  const double w = s.width() - 2 * m;
+  p.setPen(f.claimed == true ? kText : kAccent);
+  p.setFont(Font(s, 0.2, true));
+  p.drawText(QRectF{m, top, w, s.height() * 0.3}, Qt::AlignCenter, big);
+  p.setPen(kText);
+  p.setFont(Font(s, 0.055));
+  const double y = top + s.height() * 0.33;
+  const double h = s.height() * 0.1;
+  p.drawText(
+      QRectF{m, y, w, h},
+      Qt::AlignCenter,
+      p.fontMetrics().elidedText(line1, Qt::ElideRight, static_cast<int>(w)));
+  p.setPen(kDim);
+  p.drawText(
+      QRectF{m, y + h, w, h},
+      Qt::AlignCenter,
+      p.fontMetrics().elidedText(line2, Qt::ElideMiddle, static_cast<int>(w)));
+  p.drawText(QRectF{m, y + 2 * h, w, h},
+             Qt::AlignCenter,
+             QStringLiteral("aember-clock %1").arg(ClockVersion()));
 }
 
 void PaintKeyboard(QPainter& p, QSizeF s, const View& v) {
@@ -846,6 +906,8 @@ std::vector<Button> Buttons(const View& v, QSizeF s) {
       return WifiButtons(v, s);
     case Screen::kWifiPassword:
       return KeyboardButtons(v, s);
+    case Screen::kFleet:
+      return FleetButtons(s);
   }
   return {};
 }
@@ -896,6 +958,9 @@ void Paint(QPainter& p, QSize size, const View& v) {
         break;
       case Screen::kWifiPassword:
         PaintKeyboard(p, s, v);
+        break;
+      case Screen::kFleet:
+        PaintFleet(p, s, v);
         break;
     }
   }

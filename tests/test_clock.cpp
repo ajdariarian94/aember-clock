@@ -358,7 +358,8 @@ class ClockTest : public QObject {
                             Screen::kAlarm,
                             Screen::kSettings,
                             Screen::kWifi,
-                            Screen::kWifiPassword}) {
+                            Screen::kWifiPassword,
+                            Screen::kFleet}) {
         for (bool ringing : {false, true}) {
           View v = WifiView();
           v.screen = screen;
@@ -394,7 +395,8 @@ class ClockTest : public QObject {
                             Screen::kAlarm,
                             Screen::kSettings,
                             Screen::kWifi,
-                            Screen::kWifiPassword}) {
+                            Screen::kWifiPassword,
+                            Screen::kFleet}) {
         View v = WifiView();
         v.screen = screen;
         v.local_s = LocalAt(7, 42, 13);
@@ -475,6 +477,58 @@ class ClockTest : public QObject {
     f.close();
     QVERIFY(ScanInputs(dir.path()).empty());
     QVERIFY(ScanInputs(dir.filePath(QStringLiteral("missing"))).empty());
+  }
+
+  // ----- fleet ---------------------------------------------------------------
+
+  void FleetStatusFromAuth() {
+    auto f = ParseFleetStatus(
+        R"({"ok":true,"enrolled":true,"claimed":false,"claim_code":"K7QF-29XM",)"
+        R"("device_id":"d1","server":"https://fleet:8443"})"
+        "\n");
+    QVERIFY(f.available);
+    QCOMPARE(f.claimed, std::optional<bool>{false});
+    QCOMPARE(f.claim_code, QStringLiteral("K7QF-29XM"));
+    QCOMPARE(FleetSummary(f), QStringLiteral("Code K7QF-29XM"));
+    f = ParseFleetStatus(
+        R"({"ok":true,"claimed":null,"claim_code":"K7QF-29XM"})");
+    QVERIFY(!f.claimed.has_value());
+    f = ParseFleetStatus(R"({"ok":true,"claimed":true})");
+    QCOMPARE(FleetSummary(f), QStringLiteral("Claimed"));
+    for (const char* bad : {"", "nonsense", "[]", R"({"ok":false})"}) {
+      QVERIFY(!ParseFleetStatus(bad).available);
+    }
+    QCOMPARE(FleetSummary(FleetStatus{}), QStringLiteral("Not set up"));
+    // No aember-auth: nobody answers, quickly.
+    QVERIFY(
+        QueryFleetStatus(QStringLiteral("/nonexistent/auth.sock")).isEmpty());
+  }
+
+  void FleetScreenFromSettingsAndBack() {
+    ClockModel model;
+    model.Apply(Action::kOpenSettings, 0);
+    FleetStatus f;
+    f.available = true;
+    f.claimed = false;
+    f.claim_code = QStringLiteral("K7QF-29XM");
+    model.SetFleet(f);
+    const QSizeF size{800, 480};
+    bool found = false;
+    for (const Button& b : Buttons(model.view(), size)) {
+      if (b.action == Action::kOpenFleet) {
+        found = true;
+        QCOMPARE(b.label, QStringLiteral("Code K7QF-29XM"));
+      }
+    }
+    QVERIFY(found);
+    model.Apply(Action::kOpenFleet, 0);
+    QCOMPARE(model.view().screen, Screen::kFleet);
+    QImage img(size.toSize(), QImage::Format_ARGB32);
+    QPainter p(&img);
+    Paint(p, size.toSize(), model.view());  // draws without trouble
+    p.end();
+    model.Apply(Action::kBack, 0);
+    QCOMPARE(model.view().screen, Screen::kSettings);
   }
 
   void FontDirNextToTheProgram() {
