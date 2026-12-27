@@ -6,13 +6,26 @@
 #include <QJsonDocument>
 #include <QJsonObject>
 #include <QUrlQuery>
+#include <QtNetwork/qtnetworkglobal.h>
+#if QT_CONFIG(ssl)
+#include <QSslSocket>
+#endif
 
 #include <aember-clock/weather.h>
 
 namespace aember::clock {
 
-QUrl WeatherUrl(double latitude, double longitude) {
+bool TlsAvailable() {
+#if QT_CONFIG(ssl)
+  return QSslSocket::supportsSsl();
+#else
+  return false;
+#endif
+}
+
+QUrl WeatherUrl(double latitude, double longitude, bool https) {
   QUrl url{QStringLiteral("http://api.open-meteo.com/v1/forecast")};
+  if (https) url.setScheme(QStringLiteral("https"));
   QUrlQuery q;
   q.addQueryItem(QStringLiteral("latitude"), QString::number(latitude, 'f', 4));
   q.addQueryItem(QStringLiteral("longitude"),

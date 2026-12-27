@@ -118,7 +118,7 @@ void ClockWindow::FetchWeather() {
     reply_->abort();
   }
   const City& city = Cities()[model_.settings().city];
-  QNetworkRequest request{WeatherUrl(city.latitude, city.longitude)};
+  QNetworkRequest request{WeatherUrl(city.latitude, city.longitude, TlsAvailable())};
   request.setTransferTimeout(kWeatherTimeoutMs);
   request.setHeader(QNetworkRequest::UserAgentHeader,
                     QStringLiteral("aember-clock"));

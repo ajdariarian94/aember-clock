@@ -41,6 +41,22 @@
       "dst": "/usr/lib/locale/locale-archive",
       "mode": "0644",
       "optional": true
+    },
+    {
+      "src": "{sysroot}/usr/lib/libssl.so.3",
+      "dst": "/usr/lib/libssl.so.3",
+      "optional": true
+    },
+    {
+      "src": "{sysroot}/usr/lib/libcrypto.so.3",
+      "dst": "/usr/lib/libcrypto.so.3",
+      "optional": true
+    },
+    {
+      "src": "{sysroot}/etc/ssl/certs/ca-certificates.crt",
+      "dst": "/etc/ssl/certs/ca-certificates.crt",
+      "mode": "0644",
+      "optional": true
     }
   ]
 }

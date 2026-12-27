@@ -46,6 +46,12 @@ foreach(plugin Qt6::QLinuxFbIntegrationPlugin Qt6::QOffscreenIntegrationPlugin)
   install(IMPORTED_RUNTIME_ARTIFACTS ${plugin}
           LIBRARY DESTINATION usr/lib/plugins/platforms)
 endforeach()
+# HTTPS for the weather when the SDK's Qt has OpenSSL (aember-resources
+# v0.1.18): its TLS plugin; libssl and the CA bundle come from the manifest.
+if(TARGET Qt6::QTlsBackendOpenSSLPlugin)
+  install(IMPORTED_RUNTIME_ARTIFACTS Qt6::QTlsBackendOpenSSLPlugin
+          LIBRARY DESTINATION usr/lib/plugins/tls)
+endif()
 
 if(BUILD_TESTS)
   enable_testing()
