@@ -5,6 +5,7 @@
 #include <QDir>
 #include <QStringList>
 #include <array>
+#include <filesystem>
 
 #include <fcntl.h>
 #include <linux/input.h>
@@ -70,6 +71,19 @@ QByteArray AbsolutePointerParameters(const std::vector<InputCaps>& inputs) {
   if (parts.isEmpty()) return {};
   parts << QStringLiteral("abs");
   return parts.join(QLatin1Char(':')).toLocal8Bit();
+}
+
+std::string FontDir(const char* argv0, const std::string& self_exe) {
+  std::filesystem::path exe;
+  if (argv0 != nullptr && argv0[0] == '/') {
+    exe = argv0;
+  } else if (!self_exe.empty()) {
+    exe = self_exe;
+  } else {
+    return "/usr/share/aember-clock/fonts";
+  }
+  return (exe.parent_path().parent_path() / "share" / "aember-clock" / "fonts")
+      .string();
 }
 
 }  // namespace aember::clock
