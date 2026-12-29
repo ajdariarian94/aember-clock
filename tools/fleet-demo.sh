@@ -87,6 +87,18 @@ EOF
 EOF
 }
 
+# The board's containers: the fleet's two and the clock. The released image
+# also starts aember-monitor, which would draw over the clock (one screen).
+board() {
+  python3 - "$work/containers.json" "$@" <<'EOF'
+import json, sys
+out, *bundles = sys.argv[1:]
+containers = [json.load(open(f"{b}/container.json")) for b in bundles]
+with open(out, "w") as f:
+    json.dump({"allow_unsigned": True, "containers": containers}, f, indent=2)
+EOF
+}
+
 # The clock's version is read when CMake configures: configure afresh.
 fresh_clock_config() { rm -f "$here/build/configure/$arch/Release/CMakeCache.txt"; }
 
@@ -103,6 +115,9 @@ up() {
   pack "$ws/aember-fleet"
   fresh_clock_config
   pack "$here"
+  local auth="$ws/aember-auth/build/aember-out/$arch/aember-auth"
+  local agent="$ws/aember-fleet/build/aember-out/$arch/aember-fleet-agent"
+  board "$auth" "$agent" "$here/build/aember-out/$arch/aember-clock"
   local mode=()
   [ "${1:-}" = --headless ] && mode=(--headless)
   say "booting the clock; Settings -> Fleet shows its claim code. Then:"
@@ -111,8 +126,9 @@ up() {
   say "  $0 admin claim <code> --group $group"
   say "  $0 push 0.2.0"
   python3 "$here/aember-cli/run.py" qemu "${mode[@]}" \
-    --with "$ws/aember-auth/build/aember-out/$arch/aember-auth" \
-    --with "$ws/aember-fleet/build/aember-out/$arch/aember-fleet-agent" \
+    --with "$auth" \
+    --with "$agent" \
+    --file "$work/containers.json:/etc/aember/containers.json" \
     --file "$work/auth.json:/etc/aember/auth/auth.json" \
     --file "$work/ca.pem:/etc/aember/auth/ca.pem" \
     --file "$work/fleet.json:/etc/aember/fleet/fleet.json"
