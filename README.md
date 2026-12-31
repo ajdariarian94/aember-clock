@@ -43,9 +43,8 @@ Every clock flashed from the same image (the fleet server built into
 aember-auth's `auth.json`, no join token) registers itself on first start
 and waits to be claimed: Settings -> Fleet shows its claim code, and
 `aember-fleet claim <code>` adds it to a group, which then gets its updates.
-`tools/fleet-demo.sh up` (any terminal with Docker, or the dev container)
-tries it all on one machine (server in Docker,
-clock in QEMU); DEMO.md has the steps.
+`tools/release.sh 0.2.0` compiles and signs a version for the fleet's page.
+DEMO.md has the steps to try it all on one machine.
 
 ## The case
 
