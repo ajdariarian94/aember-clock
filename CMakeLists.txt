@@ -28,7 +28,7 @@ add_library(aember-clock-lib STATIC src/weather.cpp src/settings.cpp
                                     src/bluetooth.cpp)
 target_include_directories(aember-clock-lib PUBLIC include)
 # The version the Fleet screen shows; $AEMBER_CLOCK_VERSION overrides it
-# (tools/fleet-demo.sh push: a visibly newer release).
+# (tools/release.sh sets it).
 set(AEMBER_CLOCK_VERSION "${PROJECT_VERSION}")
 if(DEFINED ENV{AEMBER_CLOCK_VERSION})
   set(AEMBER_CLOCK_VERSION "$ENV{AEMBER_CLOCK_VERSION}")

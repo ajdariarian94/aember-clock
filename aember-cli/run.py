@@ -3,7 +3,7 @@
 submodule (sdk, build, pack, install, test, mutate, all), told what this
 repository is, plus two of its own:
 
-  aember demo [--check] [-a ARCH]   the clock in aember on QEMU (tools/qemu-demo.sh)
+  aember demo [--check] [-a ARCH]   the clock in aember on QEMU (tools/qemu_demo.py)
   aember cad                        the case: STL + GLB from cad/aember-clock.scad
 
 The dev container links it as `aember` (tools/dev-init.sh)."""
@@ -29,7 +29,6 @@ TESTS = "sdk"  # built with the x64 SDK, run through its loader: needs its libra
 
 # This repository's own commands: name → the program it runs.
 EXTRA = {
-    "demo": [str(ROOT / "tools" / "qemu-demo.sh")],
     "cad": [sys.executable, str(ROOT / "cad" / "build.py")],
 }
 
@@ -38,4 +37,10 @@ if __name__ == "__main__":
         sys.exit(subprocess.call(EXTRA[sys.argv[1]] + sys.argv[2:]))
     if len(sys.argv) > 1 and sys.argv[1] in ("-h", "--help"):
         print(__doc__)
-    sys.exit(main(Project(NAME, RESOURCES_VERSION, tests=TESTS, root=ROOT)))
+    project = Project(NAME, RESOURCES_VERSION, tests=TESTS, root=ROOT)
+    if len(sys.argv) > 1 and sys.argv[1] == "demo":
+        sys.path.insert(0, str(ROOT / "tools"))
+        import qemu_demo
+
+        sys.exit(qemu_demo.main(project, sys.argv[2:]))
+    sys.exit(main(project))

@@ -7,19 +7,18 @@ itself, and pulling the plug in the middle of a system update does no harm.
 
 ## Rehearse on the laptop (no hardware)
 
-`tools/fleet-demo.sh up` runs the whole thing on one machine: an
-aember-fleet server in Docker on `localhost:8443` and the clock in QEMU
-(released aember, aember-auth, the fleet agent, the server built into
-`auth.json`, no join token). Then:
+Three repositories next to each other, each doing its part. Any terminal
+with Docker:
 
 ```bash
-tools/fleet-demo.sh admin login          # admin / admin
-tools/fleet-demo.sh admin passwd         # required before anything else
-tools/fleet-demo.sh admin devices        # the clock, unclaimed, with its claim_code
-tools/fleet-demo.sh admin claim K7QF-29XM --group home   # the code on Settings -> Fleet
-tools/fleet-demo.sh push 0.2.0           # build, upload, assign: Fleet shows 0.2.0
-tools/fleet-demo.sh down                 # (reset: also forget the server's data)
+(cd ../aember-fleet && tools/dev-server.sh up)   # the server: https://localhost:8443
+(cd ../aember && tools/fleet-device.sh)          # a device without apps, in a QEMU window
+tools/release.sh 0.2.0                           # the clock, signed: one file to upload
 ```
+
+On the page (admin / admin, then choose a password): **Claim** the device,
+upload the file under Rollout, then Devices, Details, **Install container**.
+Afterwards: `tools/dev-server.sh down` (or `reset`) in aember-fleet.
 
 ## Before the fair
 

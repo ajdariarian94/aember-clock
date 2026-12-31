@@ -30,8 +30,8 @@ src/main.cpp                         flags, platform, input, fonts
 tests/test_clock.cpp                 Qt Test
 tests/fake-bluez.h                   a fake bluetoothd (D-Bus peer server) for BluezClient
 cad/aember-clock.scad, cad/build.py  the case → cad/stl/*.stl, cad/aember-clock.gltf/.glb
-tools/qemu-demo.sh, tools/qmp.py     the clock in aember on QEMU (window or --check)
-tools/fleet-demo.sh                  fleet server (Docker) + clock with auth/agent in QEMU: claim, push
+tools/qemu_demo.py, tools/qmp.py     `aember demo`: the clock in a released aember on QEMU (window or --check)
+tools/release.sh                     compile, pack and sign one version for a fleet
 ```
 
 ## How it runs
@@ -95,8 +95,10 @@ tools/fleet-demo.sh                  fleet server (Docker) + clock with auth/age
 - A test that pins down a fixed bug starts with `Regression: <the bug>`.
 - C++23, `-Werror`, clang-format (Google, 80 columns); Python black.
 - Before calling a change done: `aember-cli/run.py test` and
-  `tools/qemu-demo.sh --check` (needs `HOST_ROOT_PATH` = the aember
-  checkout's path on the Docker host, for `aember app pack`'s guestfish).
+  `aember-cli/run.py demo --check`.
+- This repository builds only the clock's `.aember`. Never build the OS here,
+  or start a device or server without the clock: aember does the OS
+  (`tools/fleet-device.sh`), aember-fleet the server (`tools/dev-server.sh`).
 - The case: change `cad/aember-clock.scad`, run `cad/build.py` (needs
   `openscad`), commit the regenerated STL/glTF/GLB with it (glTF Tools
   previews only the .gltf). The screen is clamped, not screwed: check its

@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""A tiny QMP client for tools/qemu-demo.sh --check (standard library only).
+"""A tiny QMP client for `aember demo --check` (standard library only).
 
   qmp.py SOCKET screendump FILE.png
   qmp.py SOCKET click X Y            X, Y: 0..1 of the screen (usb-tablet)
