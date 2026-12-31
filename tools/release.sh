@@ -46,5 +46,8 @@ fi
 
 AEMBER_CLOCK_VERSION="$version" python3 aember-cli/run.py all -a "$arch"
 python3 aember-cli/run.py sign -a "$arch" --version "$version"
-echo "Upload on the fleet's page (Rollout):"
-echo "  build/aember-out/$arch/aember-clock/aember-clock-$version-$arch.aember-release"
+# The next build empties aember-out/: releases are kept apart.
+mkdir -p build/releases
+file="aember-clock-$version-$arch.aember-release"
+mv "build/aember-out/$arch/aember-clock/$file" "build/releases/$file"
+echo "Upload on the fleet's page (Rollout): build/releases/$file"
